@@ -27,9 +27,9 @@ has not yet been published; therefore there is no remote Actions result to
 report. Recheck this section after source publication and a successful run.
 
 The exercise remote is `https://github.com/NIYOMWUNGERI123/CAT`. Its initial
-web upload contains root-level setup files only; the application and deployment
-directories must still be published. The initial remote commit and local
-history have unrelated roots. Fetch and merge that initial upload with the
-`ours` strategy, then push from an authenticated terminal to preserve the
-existing project tree and branch/merge history. Confirm the full tree is
-published and the Actions run is green before submission.
+web upload contains six root-level setup files only; the application and
+deployment directories are still local. I fetched and merged that remote
+commit into local `main` with the `ours` strategy. `git push -u origin main`
+was rejected because no valid GitHub credential is configured. Complete GitHub
+CLI or SSH authentication privately, then push and confirm the full tree and a
+green Actions run. Never paste an access token into chat.

@@ -38,7 +38,8 @@ before starting the stack. For TLS-terminated deployments set
 Build `fieldstock:dev` and load it into the local cluster (for example,
 `kind load docker-image fieldstock:dev` or `minikube image load fieldstock:dev`).
 For a remote cluster, publish it to an approved registry and update the
-deployment image. Review `k8s/secrets.example.yaml` and replace all placeholder values; for real
+deployment image. Review `k8s/secrets.example.yaml` and replace all placeholder
+values; for real
 deployments use a secret manager, not a checked-in Secret. Set
 `APP_FORCE_SECURE_COOKIES` to `1` when TLS is terminated in front of the web
 service.
@@ -80,17 +81,16 @@ changes into `main`. The CI workflow runs automatically on pushes to `main`
 and pull requests. The `docs/ci.md` file describes what the workflow verifies.
 The exercise repository is `https://github.com/NIYOMWUNGERI123/CAT`. Its
 public remote has an initial root-file upload; the application subdirectories
-still need to be published. The local project history and the initial web-upload
-commit have unrelated roots. From this local repository, preserve both with:
+still need to be published. I fetched and merged the initial remote commit into
+local `main`; the final push was rejected because no valid GitHub credential is
+configured. After completing GitHub CLI or SSH authentication privately, run:
 
 ```sh
-git fetch origin
-git merge --allow-unrelated-histories -s ours origin/main -m "Merge initial GitHub upload"
 git push -u origin main
 ```
 
-The published root files were checked to match the local versions. Confirm the
-repository tree is complete and the Actions run is green before submission.
+Do not paste a password or access token into chat. Confirm the repository tree
+is complete and the Actions run is green before submission.
 
 ## Security boundaries
 
