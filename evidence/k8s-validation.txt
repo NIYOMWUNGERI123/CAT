@@ -1,0 +1,49 @@
+Minikube profile and cluster status
+agrostock
+type: Control Plane
+host: Running
+kubelet: Running
+apiserver: Running
+kubeconfig: Configured
+
+
+NAME        STATUS   ROLES           AGE   VERSION   INTERNAL-IP    EXTERNAL-IP   OS-IMAGE                         KERNEL-VERSION                              CONTAINER-RUNTIME
+agrostock   Ready    control-plane   46m   v1.37.0   192.168.49.2   <none>        Debian GNU/Linux 12 (bookworm)   6.18.58.1-microsoft-standard-WSL2 (amd64)   containerd://2.3.4
+
+NAME                            READY   UP-TO-DATE   AVAILABLE   AGE     CONTAINERS   IMAGES          SELECTOR
+deployment.apps/fieldstock      3/3     3            3           5m22s   web          agrostock:dev   app=fieldstock
+deployment.apps/fieldstock-db   1/1     1            1           9m24s   mariadb      mariadb:11.4    app=fieldstock-db
+
+NAME                                 READY   STATUS    RESTARTS   AGE     IP           NODE        NOMINATED NODE   READINESS GATES
+pod/fieldstock-69b94f4c4c-6qxwp      1/1     Running   0          3m54s   10.244.0.7   agrostock   <none>           <none>
+pod/fieldstock-69b94f4c4c-6s8r9      1/1     Running   0          5m20s   10.244.0.5   agrostock   <none>           <none>
+pod/fieldstock-69b94f4c4c-942w9      1/1     Running   0          5m20s   10.244.0.6   agrostock   <none>           <none>
+pod/fieldstock-db-57bb8fcb67-865ns   1/1     Running   0          9m24s   10.244.0.4   agrostock   <none>           <none>
+
+NAME                     TYPE        CLUSTER-IP     EXTERNAL-IP   PORT(S)    AGE     SELECTOR
+service/fieldstock-db    ClusterIP   10.99.137.47   <none>        3306/TCP   9m25s   app=fieldstock-db
+service/fieldstock-web   ClusterIP   10.102.187.2   <none>        80/TCP     5m21s   app=fieldstock
+
+NAME                                       STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE     VOLUMEMODE
+persistentvolumeclaim/fieldstock-db-data   Bound    pvc-bcd2c159-ee33-429e-869a-2dd2404b345a   2Gi        RWO            standard       <unset>                 9m24s   Filesystem
+
+deployment.apps/fieldstock scaled
+deployment "fieldstock" successfully rolled out
+
+NAME         READY   UP-TO-DATE   AVAILABLE   AGE
+fieldstock   3/3     3            3           5m24s
+
+{"status":"ok","database":"connected"}
+Kubernetes HTTP smoke suite
+PASS readiness endpoint: {"status":"ok","database":"connected"}
+PASS administrator login and dashboard
+PASS product creation, opening-balance ledger and low-stock alert
+PASS duplicate product validation
+PASS product detail editing
+PASS transactional stock-in and alert clearance
+PASS transactional stock-out and recent movement history
+PASS reject stock issue that exceeds available quantity
+PASS reject negative stock transaction input
+PASS date-filtered transaction report, invalid date rejection and CSV export
+PASS archive zero-stock product while retaining searchable audit history
+PASS reject invalid CSRF token (HTTP 400)

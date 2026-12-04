@@ -4,6 +4,7 @@
 .env
 README.md
 tests/
+evidence/
 k8s/secrets*.yaml
 **/secrets/
 *.pem

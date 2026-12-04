@@ -1,0 +1,3 @@
+PASS legacy quantity/is_active preserved: 17:1
+PASS inventory_transactions table exists after migration
+PASS migration applied twice without error

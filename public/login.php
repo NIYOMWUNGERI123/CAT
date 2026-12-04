@@ -32,12 +32,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Sign in | FieldStock</title>
+    <title>Sign in | AgroStock</title>
     <link rel="stylesheet" href="/styles.css">
 </head>
 <body class="login-page">
 <main class="login-card">
-    <p class="eyebrow">FIELDSTOCK · FARM OPERATIONS</p>
+    <p class="eyebrow">AGROSTOCK · FARM OPERATIONS</p>
     <h1>Welcome back</h1>
     <p class="muted">Sign in to manage your agricultural inventory.</p>
     <?php if ($error !== ''): ?><p class="alert" role="alert"><?= escape($error) ?></p><?php endif; ?>

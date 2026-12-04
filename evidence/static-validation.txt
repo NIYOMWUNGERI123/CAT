@@ -1,0 +1,36 @@
+Host identity and repository
+uid=1000(ozil) gid=1000(ozil) groups=1000(ozil),4(adm),24(cdrom),27(sudo),30(dip),46(plugdev),100(users),1001(docker)
+Ndabarasa
+/home/ozil/CAT_26RP02377
+
+Docker versions
+Client 29.9.3 / Server 29.9.3
+Docker Compose version v5.7.0
+
+Shell syntax
+PASS bash -n scripts/provision_linux.sh tests/smoke.sh
+
+PHP lint via PHP 8.3 container
+No syntax errors detected in /workspace/app/bootstrap.php
+No syntax errors detected in /workspace/app/InventoryRepository.php
+No syntax errors detected in /workspace/public/logout.php
+No syntax errors detected in /workspace/public/reports.php
+No syntax errors detected in /workspace/public/health.php
+No syntax errors detected in /workspace/public/index.php
+No syntax errors detected in /workspace/public/login.php
+No syntax errors detected in /workspace/public/live.php
+
+Compose configuration
+PASS docker compose config
+
+YAML and schema parity
+PASS YAML documents parsed: 11
+PASS Kubernetes SQL ConfigMap matches database/schema.sql
+
+Secret exclusion checks
+.gitignore:1:.env	.env
+.gitignore:2:.env.*	.env.local
+.gitignore:14:k8s/secrets*.yaml	k8s/secrets.yaml
+
+Secret scanning (tracked-file text)
+PASS no private credential patterns found

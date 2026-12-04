@@ -1,4 +1,4 @@
-name: FieldStock CI
+name: AgroStock CI
 
 on:
   push:

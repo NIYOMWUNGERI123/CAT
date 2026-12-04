@@ -1,10 +1,10 @@
-# FieldStock architecture and network plan
+# AgroStock architecture and network plan
 
 ## Context and requirements
 
-FieldStock is a small-cooperative stock ledger for seeds, fertilizers,
-pesticides and equipment. Staff need to check counts, record items, and notice
-stock at or below reorder levels before planting and spraying windows.
+AgroStock is a small-cooperative inventory system for seeds, fertilizers,
+pesticides and equipment. Staff manage product details, receive and issue
+stock, review low-stock alerts, and export a dated movement report.
 
 The course-lab target is PHP 8.3 with Apache, MariaDB 11.4, Docker Compose for a
 single-host demonstration, Kubernetes manifests for a small cluster, GitHub
@@ -13,13 +13,15 @@ Actions for continuous validation, and Linux systemd for host startup.
 ## Deployment view
 
 ```text
-Browser
+Browser / authenticated storekeeper
   | HTTP on 127.0.0.1:8080 (local lab; use TLS proxy for remote access)
   v
-FieldStock PHP/Apache container (two replicas in Kubernetes)
+AgroStock PHP/Apache container (two replicas in Kubernetes)
   | MySQL protocol / TCP 3306 on private container or cluster network
   v
 MariaDB 11.4 + persistent data volume
+   | inventory_items (active products/current balances)
+   + inventory_transactions (receipt/issue, reason, actor, before/after)
 ```
 
 In Compose, only the web service publishes a host port, bound to loopback;
@@ -27,6 +29,12 @@ database port 3306 is not published. In Kubernetes, both Services are
 ClusterIP-only; an operator may use `kubectl port-forward` for a lab check.
 Production ingress, TLS, backups and secret management must be provisioned by
 the platform owner.
+
+The application and image are branded AgroStock. Existing Docker and
+Kubernetes resource names retain the `fieldstock` prefix to avoid changing
+deployment identity. The idempotent additive schema migration preserves
+existing quantities. Historical movements cannot be reconstructed; opening
+balances and stock changes are recorded from the migration onward.
 
 ## Addressing and ports
 
@@ -45,10 +53,11 @@ in a production network.
 
 ## Selection rationale and boundaries
 
-PHP and MariaDB suit a compact CRUD workload and are available as maintained
-container images. Compose gives a reproducible local stack; Kubernetes shows
-configuration, health checks, scaling and persistence; GitHub Actions provides
-repeatable lint/configuration and HTTP integration checks. The demo has one
-administrator credential supplied through environment/Secret configuration,
-not multi-user identity. The example database is a single replica, not an HA
-database, and needs external backup and recovery controls before production.
+PHP and MariaDB suit a compact inventory workload and are available as
+maintained container images. Compose gives a reproducible local stack;
+Kubernetes shows configuration, health checks, scaling and persistence;
+GitHub Actions provides repeatable lint/configuration and HTTP integration
+checks. The demo has one administrator credential supplied through
+environment/Secret configuration, not multi-user identity. The example
+database is a single replica, not an HA database, and needs external backup
+and recovery controls before production.

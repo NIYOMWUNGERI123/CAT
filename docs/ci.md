@@ -12,27 +12,26 @@ own database volume after completion; production data is never part of CI.
 
 ## Validation status (4 December 2026)
 
-I verified the Compose model, shell syntax, Kubernetes YAML parsing and that
-the database schema embedded in the Kubernetes ConfigMap matches
-`database/schema.sql`. I also initialized the schema in an isolated MariaDB
-11.4 container and confirmed the three sample rows and category/name unique
-constraint. These checks do not replace the PHP lint or HTTP integration suite.
+The local PHP 8.3 container linted every PHP source successfully. The
+`agrostock:dev` image built, the Compose stack reached healthy status, the
+readiness endpoint returned `{"status":"ok","database":"connected"}`, and all
+11 HTTP smoke-test checks passed. The additive SQL migration was also applied
+twice to a simulated legacy schema; its existing quantity was preserved and
+the migration remained idempotent. Shell syntax, YAML parsing and Kubernetes
+ConfigMap/schema parity checks passed.
 
-The local Docker engine is available, but the app image build could not fetch
-the PHP base-image layer because Docker Desktop could not resolve
-`registry-1.docker.io`. PHP is not installed on the host. Kubernetes client
-1.36.1 is installed, but no current context/API server is configured. The
-GitHub repository currently lists zero workflows because `.github/workflows`
-has not yet been published; therefore there is no remote Actions result to
-report. Recheck this section after source publication and a successful run.
+Minikube v1.39.0 is installed. A local Docker-driver start reached the
+`kicbase` download, but the 507.61 MiB image transfer made negligible progress;
+no profile or Kubernetes API server was created. Therefore no Kubernetes
+Deployment, Service, PVC, scale operation or Kubernetes HTTP test is claimed.
+The Compose stack was stopped to conserve memory; its named database volume
+was retained.
 
 The exercise remote is `https://github.com/NIYOMWUNGERI123/CAT`. Its initial
 web upload contains six root-level setup files only; the application and
 deployment directories are still local. I fetched and merged that remote
-commit into local `main` with the `ours` strategy. `git push -u origin main`
-was rejected because no valid GitHub credential is configured. Complete GitHub
-CLI or SSH authentication privately, then push and confirm the full tree and a
-green Actions run. The remote `.env.example` still has the original canned demo
-password defaults; these are not personal credentials, but replace them with
-the sanitized local template before using the public repository. Never paste an
-access token into chat.
+commit into local `main`. A push was rejected because no valid GitHub
+credential is configured. The remote currently has no workflow runs, so there
+is no hosted Actions result to report. Complete GitHub CLI or SSH
+authentication privately, then review and approve publication before pushing.
+Never paste an access token into chat.

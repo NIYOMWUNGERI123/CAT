@@ -1,0 +1,20 @@
+Compose readiness
+{"status":"ok","database":"connected"}
+Compose container state
+NAME                  IMAGE           COMMAND                  SERVICE   CREATED          STATUS                    PORTS
+cat_26rp02377-app-1   agrostock:dev   "docker-php-entrypoi…"   app       24 seconds ago   Up 9 seconds (healthy)    127.0.0.1:8080->8080/tcp
+cat_26rp02377-db-1    mariadb:11.4    "docker-entrypoint.s…"   db        2 hours ago      Up 21 seconds (healthy)   3306/tcp
+
+Compose HTTP smoke suite
+PASS readiness endpoint: {"status":"ok","database":"connected"}
+PASS administrator login and dashboard
+PASS product creation, opening-balance ledger and low-stock alert
+PASS duplicate product validation
+PASS product detail editing
+PASS transactional stock-in and alert clearance
+PASS transactional stock-out and recent movement history
+PASS reject stock issue that exceeds available quantity
+PASS reject negative stock transaction input
+PASS date-filtered transaction report, invalid date rejection and CSV export
+PASS archive zero-stock product while retaining searchable audit history
+PASS reject invalid CSRF token (HTTP 400)
