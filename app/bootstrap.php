@@ -2,9 +2,10 @@
 declare(strict_types=1);
 
 session_name('fieldstock_session');
+$forceSecureCookies = envValue('APP_FORCE_SECURE_COOKIES', '0') === '1';
 session_set_cookie_params([
     'httponly' => true,
-    'secure' => (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'),
+    'secure' => $forceSecureCookies || (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'),
     'samesite' => 'Strict',
 ]);
 session_start();

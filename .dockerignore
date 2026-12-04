@@ -1,9 +1,14 @@
 .git
 .github
-.env
 .env.*
-!.env.example
+.env
 README.md
 tests/
+k8s/secrets*.yaml
+**/secrets/
+*.pem
+*.key
+*.p12
+*.pfx
 *.zip
 *.pdf

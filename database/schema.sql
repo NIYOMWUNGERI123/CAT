@@ -7,9 +7,7 @@ CREATE TABLE IF NOT EXISTS inventory_items (
     reorder_level INT UNSIGNED NOT NULL DEFAULT 0,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
-    UNIQUE KEY uq_inventory_category_name (category, name),
-    INDEX idx_inventory_category_name (category, name),
-    INDEX idx_inventory_reorder (quantity, reorder_level)
+    UNIQUE KEY uq_inventory_category_name (category, name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT INTO inventory_items (name, category, quantity, unit, reorder_level) VALUES

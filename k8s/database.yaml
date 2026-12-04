@@ -40,7 +40,10 @@ spec:
                 name: fieldstock-config
           env:
             - name: MARIADB_DATABASE
-              value: fieldstock
+              valueFrom:
+                configMapKeyRef:
+                  name: fieldstock-config
+                  key: DB_NAME
             - name: MARIADB_USER
               valueFrom:
                 configMapKeyRef:

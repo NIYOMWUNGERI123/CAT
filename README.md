@@ -15,8 +15,10 @@ quantities at or below their reorder thresholds.
    the local database volume).
 
 The published port binds to loopback only. Put a TLS-terminating reverse proxy
-in front of it for remote access. The credentials in `.env.example` are
-demonstration placeholders, not production credentials.
+in front of it for remote access. `.env.example` contains conspicuous
+placeholders, not usable credentials. Replace them with unique local values
+before starting the stack. For TLS-terminated deployments set
+`APP_FORCE_SECURE_COOKIES=1`; leave it at `0` for a plain local HTTP lab.
 
 ## Repository map
 
@@ -36,8 +38,10 @@ demonstration placeholders, not production credentials.
 Build `fieldstock:dev` and load it into the local cluster (for example,
 `kind load docker-image fieldstock:dev` or `minikube image load fieldstock:dev`).
 For a remote cluster, publish it to an approved registry and update the
-deployment image. Review `k8s/secrets.example.yaml` and replace all sample
-values; for real deployments use a secret manager, not a checked-in Secret.
+deployment image. Review `k8s/secrets.example.yaml` and replace all placeholder values; for real
+deployments use a secret manager, not a checked-in Secret. Set
+`APP_FORCE_SECURE_COOKIES` to `1` when TLS is terminated in front of the web
+service.
 Then apply:
 
 ```sh
