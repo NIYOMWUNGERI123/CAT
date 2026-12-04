@@ -33,9 +33,12 @@ demonstration placeholders, not production credentials.
 
 ## Kubernetes lab
 
-Build `fieldstock:dev` in a cluster-visible registry or load it into the local
-cluster. Review `k8s/secrets.example.yaml` and replace all sample values; for
-real deployments use a secret manager, not a checked-in Secret. Then apply:
+Build `fieldstock:dev` and load it into the local cluster (for example,
+`kind load docker-image fieldstock:dev` or `minikube image load fieldstock:dev`).
+For a remote cluster, publish it to an approved registry and update the
+deployment image. Review `k8s/secrets.example.yaml` and replace all sample
+values; for real deployments use a secret manager, not a checked-in Secret.
+Then apply:
 
 ```sh
 kubectl apply -f k8s/namespace.yaml
@@ -50,7 +53,9 @@ kubectl get deployments,pods,services,pvc -n fieldstock -o wide
 kubectl port-forward service/fieldstock-web 8080:80 -n fieldstock
 ```
 
-The database has one replica and a persistent volume claim. A production
+The database has one replica and a persistent volume claim. The readiness check
+requires database connectivity; process liveness does not depend on the
+database, avoiding application restarts during a database outage. A production
 database needs tested backups, recovery drills, managed credentials and
 availability planning. The provided manifests are a small-cluster lab
 deployment, not a high-availability database design.

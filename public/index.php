@@ -23,9 +23,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             || $unit === '' || strlen($unit) > 24 || $quantity === false || $quantity < 0
             || $reorderLevel === false || $reorderLevel < 0) {
             $error = 'Enter a name, valid category, unit and non-negative whole-number quantities.';
+        } elseif (!$repository->add($name, $category, $quantity, $unit, $reorderLevel)) {
+            $error = 'An item with that name already exists in this category.';
         } else {
-            $repository->add($name, $category, $quantity, $unit, $reorderLevel);
             header('Location: /?saved=1');
+            exit;
+        }
+    } elseif ($action === 'update') {
+        $id = filter_var($_POST['id'] ?? null, FILTER_VALIDATE_INT);
+        $quantity = filter_var($_POST['quantity'] ?? null, FILTER_VALIDATE_INT);
+        if ($id === false || $id < 1 || $quantity === false || $quantity < 0
+            || !$repository->updateQuantity($id, $quantity)) {
+            $error = 'Enter a valid non-negative quantity for an existing item.';
+        } else {
+            header('Location: /?updated=1');
             exit;
         }
     } elseif ($action === 'remove') {
@@ -75,6 +86,7 @@ $lowStockCount = count(array_filter(
 
     <?php if ($error !== ''): ?><p class="alert" role="alert"><?= escape($error) ?></p><?php endif; ?>
     <?php if (isset($_GET['saved'])): ?><p class="success" role="status">Inventory item added.</p><?php endif; ?>
+    <?php if (isset($_GET['updated'])): ?><p class="success" role="status">Stock quantity updated.</p><?php endif; ?>
     <?php if (isset($_GET['removed'])): ?><p class="success" role="status">Inventory item removed.</p><?php endif; ?>
 
     <div class="content-grid">
@@ -88,7 +100,14 @@ $lowStockCount = count(array_filter(
                 <?php foreach ($items as $item): $low = (int) $item['quantity'] <= (int) $item['reorder_level']; ?>
                     <tr><td class="item-name"><?= escape($item['name']) ?></td>
                         <td><?= escape($item['category']) ?></td>
-                        <td><?= (int) $item['quantity'] ?> <?= escape($item['unit']) ?></td>
+                        <td><form method="post" class="stock-update">
+                            <input type="hidden" name="csrf_token" value="<?= escape(csrfToken()) ?>">
+                            <input type="hidden" name="action" value="update">
+                            <input type="hidden" name="id" value="<?= (int) $item['id'] ?>">
+                            <label class="sr-only" for="quantity-<?= (int) $item['id'] ?>">On-hand quantity for <?= escape($item['name']) ?></label>
+                            <input id="quantity-<?= (int) $item['id'] ?>" type="number" name="quantity" min="0" step="1" value="<?= (int) $item['quantity'] ?>" required>
+                            <span><?= escape($item['unit']) ?></span><button class="button-secondary" type="submit">Update</button>
+                        </form></td>
                         <td><?= (int) $item['reorder_level'] ?> <?= escape($item['unit']) ?></td>
                         <td><span class="badge <?= $low ? 'badge-low' : 'badge-good' ?>"><?= $low ? 'Low stock' : 'In stock' ?></span></td>
                         <td><form method="post" onsubmit="return confirm('Remove this item?')">
@@ -98,7 +117,7 @@ $lowStockCount = count(array_filter(
                             <button class="button-link" type="submit" aria-label="Remove <?= escape($item['name']) ?>">Remove</button>
                         </form></td></tr>
                 <?php endforeach; ?>
-                <?php if ($items === []): ?><tr><td colspan="6" class="empty">No inventory items match this search.</td></tr><?php endif; ?>
+                <?php if ($items === []): ?>                <tr><td colspan="6" class="empty">No inventory items match this search.</td></tr><?php endif; ?>
                 </tbody></table></div>
         </section>
         <aside class="panel add-panel"><p class="eyebrow">STOCK CONTROL</p><h2>Add an item</h2>

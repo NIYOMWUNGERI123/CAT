@@ -28,6 +28,9 @@ jobs:
       - name: Validate Compose configuration
         run: docker compose --env-file .env.example config --quiet
 
+      - name: Check shell scripts
+        run: bash -n scripts/provision_linux.sh tests/smoke.sh
+
       - name: Start stack
         run: docker compose --env-file .env.example up --build --detach --wait
 

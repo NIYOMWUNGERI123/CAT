@@ -27,19 +27,42 @@ final class InventoryRepository
         return $statement->fetchAll();
     }
 
-    public function add(string $name, string $category, int $quantity, string $unit, int $reorderLevel): void
+    public function add(string $name, string $category, int $quantity, string $unit, int $reorderLevel): bool
     {
         $statement = $this->pdo->prepare(
             'INSERT INTO inventory_items (name, category, quantity, unit, reorder_level)
              VALUES (:name, :category, :quantity, :unit, :reorder_level)'
         );
-        $statement->execute([
-            'name' => $name,
-            'category' => $category,
-            'quantity' => $quantity,
-            'unit' => $unit,
-            'reorder_level' => $reorderLevel,
-        ]);
+        try {
+            $statement->execute([
+                'name' => $name,
+                'category' => $category,
+                'quantity' => $quantity,
+                'unit' => $unit,
+                'reorder_level' => $reorderLevel,
+            ]);
+            return true;
+        } catch (PDOException $error) {
+            if ($error->getCode() !== '23000') {
+                throw $error;
+            }
+            return false;
+        }
+    }
+
+    public function updateQuantity(int $id, int $quantity): bool
+    {
+        $statement = $this->pdo->prepare(
+            'UPDATE inventory_items SET quantity = :quantity WHERE id = :id'
+        );
+        $statement->execute(['quantity' => $quantity, 'id' => $id]);
+        if ($statement->rowCount() === 1) {
+            return true;
+        }
+
+        $exists = $this->pdo->prepare('SELECT 1 FROM inventory_items WHERE id = :id');
+        $exists->execute(['id' => $id]);
+        return $exists->fetchColumn() !== false;
     }
 
     public function remove(int $id): bool

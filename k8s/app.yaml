@@ -68,7 +68,7 @@ spec:
             failureThreshold: 6
           livenessProbe:
             httpGet:
-              path: /health.php
+              path: /live.php
               port: http
             initialDelaySeconds: 30
             periodSeconds: 20
