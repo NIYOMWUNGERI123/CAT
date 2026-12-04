@@ -26,6 +26,7 @@ demonstration placeholders, not production credentials.
 | `database/schema.sql` | MariaDB schema and representative starting data |
 | `Dockerfile`, `compose.yaml` | Container image and local multi-service deployment |
 | `k8s/` | Namespace, ConfigMaps, example Secret, database and app manifests |
+| `docs/` | Architecture/network plan and CI/release workflow |
 | `.github/workflows/ci.yml` | PHP lint, Compose validation and live HTTP smoke tests |
 | `tests/smoke.sh` | Login, health, stock alert, validation and CSRF integration checks |
 | `scripts/provision_linux.sh` | Root-run Linux user/group, permissions and systemd provisioning |
@@ -62,6 +63,12 @@ Linux provisioning script requires an operator-prepared
 The `fieldstock` service account may need administrator-approved Docker socket
 access on the target host; membership of the `docker` group is root-equivalent
 and is deliberately not granted by the script.
+
+## Git workflow
+
+Use short-lived feature branches, run the checks above, and merge reviewed
+changes into `main`. The CI workflow runs automatically on pushes to `main`
+and pull requests. The `docs/ci.md` file describes what the workflow verifies.
 
 ## Security boundaries
 
