@@ -1,0 +1,7 @@
+.env
+.idea/
+.vscode/
+vendor/
+*.log
+26RP02377_CAT1.pdf
+26RP02377_supporting_files.zip
