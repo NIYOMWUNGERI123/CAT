@@ -75,9 +75,18 @@ Use short-lived feature branches, run the checks above, and merge reviewed
 changes into `main`. The CI workflow runs automatically on pushes to `main`
 and pull requests. The `docs/ci.md` file describes what the workflow verifies.
 The exercise repository is `https://github.com/NIYOMWUNGERI123/CAT`. Its
-remote was created empty; publish the local `main` branch from an authenticated
-terminal with `git push -u origin main` to preserve the existing merge history.
-Confirm the repository is public and the Actions run is green before submission.
+public remote has an initial root-file upload; the application subdirectories
+still need to be published. The local project history and the initial web-upload
+commit have unrelated roots. From this local repository, preserve both with:
+
+```sh
+git fetch origin
+git merge --allow-unrelated-histories -s ours origin/main -m "Merge initial GitHub upload"
+git push -u origin main
+```
+
+The published root files were checked to match the local versions. Confirm the
+repository tree is complete and the Actions run is green before submission.
 
 ## Security boundaries
 
