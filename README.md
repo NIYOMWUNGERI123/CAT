@@ -74,6 +74,10 @@ and is deliberately not granted by the script.
 Use short-lived feature branches, run the checks above, and merge reviewed
 changes into `main`. The CI workflow runs automatically on pushes to `main`
 and pull requests. The `docs/ci.md` file describes what the workflow verifies.
+The exercise repository is `https://github.com/NIYOMWUNGERI123/CAT`. Its
+remote was created empty; publish the local `main` branch from an authenticated
+terminal with `git push -u origin main` to preserve the existing merge history.
+Confirm the repository is public and the Actions run is green before submission.
 
 ## Security boundaries
 
