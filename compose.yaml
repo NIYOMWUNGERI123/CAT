@@ -1,0 +1,53 @@
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      APP_ADMIN_USERNAME: ${APP_ADMIN_USERNAME:-admin}
+      APP_ADMIN_PASSWORD: ${APP_ADMIN_PASSWORD:-ChangeThisLocalPassword123!}
+      DB_HOST: db
+      DB_NAME: ${DB_NAME:-fieldstock}
+      DB_USER: ${DB_USER:-fieldstock}
+      DB_PASSWORD: ${DB_PASSWORD:-ChangeThisDatabasePassword123!}
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:8080/health.php') === false ? 1 : 0);"]
+      interval: 15s
+      timeout: 4s
+      retries: 5
+      start_period: 20s
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+      - /var/run/apache2:rw,noexec,nosuid,size=1m
+      - /var/lock/apache2:rw,noexec,nosuid,size=1m
+    security_opt:
+      - no-new-privileges:true
+
+  db:
+    image: mariadb:11.4
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: ${DB_NAME:-fieldstock}
+      MARIADB_USER: ${DB_USER:-fieldstock}
+      MARIADB_PASSWORD: ${DB_PASSWORD:-ChangeThisDatabasePassword123!}
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-ChangeThisRootPassword123!}
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/001-schema.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  mysql_data:

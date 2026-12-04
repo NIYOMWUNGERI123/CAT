@@ -1,0 +1,43 @@
+name: FieldStock CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-and-smoke-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: pdo_mysql
+          coverage: none
+
+      - name: Lint PHP sources
+        run: find app public -name '*.php' -print0 | xargs -0 -n1 php -l
+
+      - name: Validate Compose configuration
+        run: docker compose --env-file .env.example config --quiet
+
+      - name: Start stack
+        run: docker compose --env-file .env.example up --build --detach --wait
+
+      - name: Run HTTP integration tests
+        run: bash tests/smoke.sh
+
+      - name: Collect diagnostics on failure
+        if: failure()
+        run: docker compose --env-file .env.example logs --no-color
+
+      - name: Stop test stack
+        if: always()
+        run: docker compose --env-file .env.example down --volumes

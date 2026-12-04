@@ -1,0 +1,98 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: fieldstock-db
+  namespace: fieldstock
+spec:
+  type: ClusterIP
+  selector:
+    app: fieldstock-db
+  ports:
+    - name: mysql
+      port: 3306
+      targetPort: 3306
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fieldstock-db
+  namespace: fieldstock
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: fieldstock-db
+  template:
+    metadata:
+      labels:
+        app: fieldstock-db
+    spec:
+      containers:
+        - name: mariadb
+          image: mariadb:11.4
+          ports:
+            - name: mysql
+              containerPort: 3306
+          envFrom:
+            - configMapRef:
+                name: fieldstock-config
+          env:
+            - name: MARIADB_DATABASE
+              value: fieldstock
+            - name: MARIADB_USER
+              valueFrom:
+                configMapKeyRef:
+                  name: fieldstock-config
+                  key: DB_USER
+            - name: MARIADB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: fieldstock-secrets
+                  key: DB_PASSWORD
+            - name: MARIADB_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: fieldstock-secrets
+                  key: DB_ROOT_PASSWORD
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 768Mi
+          readinessProbe:
+            exec:
+              command: ["healthcheck.sh", "--connect", "--innodb_initialized"]
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          volumeMounts:
+            - name: mysql-data
+              mountPath: /var/lib/mysql
+            - name: schema
+              mountPath: /docker-entrypoint-initdb.d/001-schema.sql
+              subPath: 001-schema.sql
+              readOnly: true
+      volumes:
+        - name: mysql-data
+          persistentVolumeClaim:
+            claimName: fieldstock-db-data
+        - name: schema
+          configMap:
+            name: fieldstock-schema
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: fieldstock-db-data
+  namespace: fieldstock
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 2Gi
