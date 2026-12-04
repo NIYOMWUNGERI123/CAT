@@ -32,4 +32,7 @@ deployment directories are still local. I fetched and merged that remote
 commit into local `main` with the `ours` strategy. `git push -u origin main`
 was rejected because no valid GitHub credential is configured. Complete GitHub
 CLI or SSH authentication privately, then push and confirm the full tree and a
-green Actions run. Never paste an access token into chat.
+green Actions run. The remote `.env.example` still has the original canned demo
+password defaults; these are not personal credentials, but replace them with
+the sanitized local template before using the public repository. Never paste an
+access token into chat.

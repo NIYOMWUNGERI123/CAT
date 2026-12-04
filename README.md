@@ -90,7 +90,9 @@ git push -u origin main
 ```
 
 Do not paste a password or access token into chat. Confirm the repository tree
-is complete and the Actions run is green before submission.
+is complete and the Actions run is green before submission. The remote
+`.env.example` still contains its original canned demo defaults; the sanitized
+local template has not yet been pushed.
 
 ## Security boundaries
 
