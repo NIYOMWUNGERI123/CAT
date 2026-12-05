@@ -19,31 +19,35 @@ curl --fail --silent --show-error --cookie-jar "$cookie_jar" \
   "$base_url/login.php" -o "$login_page"
 token="$(csrf_token "$login_page")"
 test -n "$token"
-grep -q 'Trainer demo · read only' "$login_page"
+grep -q 'Enter trainer demo' "$login_page"
 curl --fail --silent --show-error --location --cookie "$cookie_jar" --cookie-jar "$cookie_jar" \
-  --data-urlencode "csrf_token=$token" --data-urlencode "username=$username" \
-  --data-urlencode "password=$password" "$base_url/login.php" -o "$dashboard"
-grep -q 'Trainer demo access is read-only' "$dashboard"
-grep -q 'Read-only demo' "$dashboard"
-if grep -q 'name="action" value="add"' "$dashboard"; then
-  echo 'Read-only demo must not render a product-creation form.' >&2
-  exit 1
-fi
-printf 'PASS trainer demo login is visibly read-only and hides mutation forms\n'
+  --data-urlencode "csrf_token=$token" --data-urlencode 'action=demo' \
+  "$base_url/login.php" -o "$dashboard"
+grep -q 'Trainer access is read-only' "$dashboard"
+for page in inventory.php movements.php categories.php suppliers.php; do
+  curl --fail --silent --show-error --cookie "$cookie_jar" "$base_url/$page" -o "$dashboard"
+  if grep -q 'name="action" value="add"' "$dashboard"; then
+    echo "Read-only trainer must not render write controls on $page." >&2
+    exit 1
+  fi
+done
+printf 'PASS trainer role is visible and write controls are hidden across management pages\n'
 
 token="$(csrf_token "$dashboard")"
-status="$(curl --silent --output "$mutation_response" --write-out '%{http_code}' \
-  --cookie "$cookie_jar" \
-  --data-urlencode "csrf_token=$token" --data-urlencode 'action=add' \
-  --data-urlencode "name=$test_item" --data-urlencode 'category=Seed' \
-  --data-urlencode 'quantity=2' --data-urlencode 'unit=kg' \
-  --data-urlencode 'reorder_level=3' "$base_url/")"
-test "$status" = "403"
-grep -q 'trainer demo account is read-only' "$mutation_response"
+for path in / /inventory.php /movements.php /categories.php /suppliers.php; do
+  status="$(curl --silent --output "$mutation_response" --write-out '%{http_code}' \
+    --cookie "$cookie_jar" \
+    --data-urlencode "csrf_token=$token" --data-urlencode 'action=add' \
+    --data-urlencode "name=$test_item" --data-urlencode 'sku=TRAINER-BLOCKED' \
+    --data-urlencode 'category=Seed' --data-urlencode 'quantity=2' \
+    --data-urlencode 'unit=kg' --data-urlencode 'reorder_level=3' \
+    "$base_url$path")"
+  test "$status" = "403"
+done
 curl --fail --silent --show-error --get --cookie "$cookie_jar" \
-  --data-urlencode "q=$test_item" "$base_url/" -o "$dashboard"
-grep -q 'No products match this search' "$dashboard"
-printf 'PASS server rejects a crafted write request (HTTP %s) without adding inventory\n' "$status"
+  --data-urlencode "q=$test_item" "$base_url/inventory.php" -o "$dashboard"
+grep -q 'No products match these filters' "$dashboard"
+printf 'PASS server returns HTTP 403 for crafted writes on dashboard, inventory, movement and admin pages\n'
 
 curl --fail --silent --show-error --cookie "$cookie_jar" \
   "$base_url/reports.php" -o "$dashboard"

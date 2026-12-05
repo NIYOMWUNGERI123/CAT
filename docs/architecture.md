@@ -4,7 +4,9 @@
 
 AgroStock is a small-cooperative inventory system for seeds, fertilizers,
 pesticides and equipment. Staff manage product details, receive and issue
-stock, review low-stock alerts, and export a dated movement report.
+stock, review low-stock and expiry alerts, manage suppliers/categories, and
+export a dated movement report. Database-backed Admin and Trainer roles
+separate write access from read-only review.
 
 The course-lab target is PHP 8.3 with Apache, MariaDB 11.4, Docker Compose for a
 single-host demonstration, Kubernetes manifests for a small cluster, GitHub
@@ -20,7 +22,8 @@ AgroStock PHP/Apache container (two replicas in Kubernetes)
   | MySQL protocol / TCP 3306 on private container or cluster network
   v
 MariaDB 11.4 + persistent data volume
-   | inventory_items (active products/current balances)
+   | users (password hashes and Admin/Trainer roles)
+   | categories, suppliers, inventory_items (product master/current balances)
    + inventory_transactions (receipt/issue, reason, actor, before/after)
 ```
 
@@ -32,9 +35,10 @@ the platform owner.
 
 The application and image are branded AgroStock. Existing Docker and
 Kubernetes resource names retain the `fieldstock` prefix to avoid changing
-deployment identity. The idempotent additive schema migration preserves
-existing quantities. Historical movements cannot be reconstructed; opening
-balances and stock changes are recorded from the migration onward.
+deployment identity. The forward-only, rerunnable schema migration backfills
+SKUs and category records while preserving existing quantities and movement
+snapshots. Hard deletion is limited to zero-stock items without ledger history;
+items with history can be archived without removing audit records.
 
 ## Addressing and ports
 
@@ -57,11 +61,13 @@ PHP and MariaDB suit a compact inventory workload and are available as
 maintained container images. Compose gives a reproducible local stack;
 Kubernetes shows configuration, health checks, scaling and persistence;
 GitHub Actions provides repeatable lint/configuration and HTTP integration
-checks. The public development trainer account is deliberately read-only;
-server-side authorization blocks mutations, and it is disabled when
-`APP_ENV=production`. Write access requires an administrator credential
-configured locally or through an external Secret. This is not a multi-user
-identity service. Compose's database passwords are disposable development-only
-defaults; production must use unique managed credentials. The example database
-is a single replica, not an HA database, and needs external backup and recovery
-controls before production.
+checks. Database accounts use password hashes and explicit Admin/Trainer
+roles. Admin account creation is a hidden-password CLI operation available only
+to a trusted Docker/container operator; there is no public registration form.
+Trainer authorization is enforced in PHP on every mutation endpoint, not just
+in the UI. The public development trainer account is disabled when
+`APP_ENV=production`. This is application-level local account management, not
+federated identity/SSO. Compose's database passwords are disposable
+development-only defaults; production must use unique managed credentials.
+The example database is a single replica, not an HA database, and needs
+external backup and recovery controls before production.

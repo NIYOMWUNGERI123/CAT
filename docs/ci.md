@@ -6,36 +6,44 @@ and pushes to `main` trigger `.github/workflows/ci.yml`.
 
 The workflow lints every PHP file, validates the Compose model, checks shell
 scripts, generates disposable administrator credentials, and builds/starts the
-two-service stack. It runs both the write-enabled inventory suite and the
-public read-only trainer-demo suite. Failure diagnostics include Compose
-service logs. The test job tears down its own CI database volume; this never
-affects a trainer's local database.
+two-service stack. It applies the additive migration, creates a hashed
+database-backed CI Admin, and runs both the write-enabled management suite and
+the public read-only Trainer suite. Failure diagnostics include Compose
+service logs. CI removes only its disposable test volume; it never uses the
+developer's local database.
 
-## Validation status (5 December 2026)
+## Local validation status (5 December 2026)
 
-The local PHP 8.3 container linted every PHP source successfully. The
-`agrostock:dev` image built, the Compose stack reached healthy status, the
-readiness endpoint returned `{"status":"ok","database":"connected"}`, and all
-11 administrator smoke checks passed against Compose and Minikube. For the
-public demo changes, all 3 read-only checks passed in a fresh Compose project,
-the generated-admin setup passed both HTTP suites, and the public demo
-credentials were rejected in production mode. The additive SQL migration was
-also applied twice to a simulated legacy schema; its existing quantity was
-preserved and the migration remained idempotent. Shell syntax, YAML parsing
-and Kubernetes ConfigMap/schema parity checks passed.
+The updated PHP application linted successfully in PHP 8.3, the Compose model
+validated, shell syntax checks passed, and the `agrostock:dev` image built.
+In an isolated Compose project, the forward-only migration ran twice and
+remained idempotent. The Admin HTTP suite passed product add/edit/delete,
+search/filter, supplier and category CRUD, stock-in/out, no-overdraw,
+low-stock, expiry, movement history and CSV checks. The Trainer suite passed
+read-only page visibility, HTTP 403 write denial on all mutation routes, and
+report access. Product and ledger counts survived database and app restarts.
 
-Minikube v1.37.0 is running with three ready web replicas, one ready MariaDB
-replica and a bound 2Gi persistent claim. The readiness check and all 11
-write-enabled HTTP smoke checks passed against its Service port-forward.
+I also applied the migration twice to the existing persistent Compose volume.
+It retained all 9 products and 22 movement records and populated SKUs for
+existing products. The new app then authenticated a database-backed Admin,
+returned HTTP 200 on inventory, movements, categories, suppliers and reports,
+and reported `{"status":"ok","database":"connected"}`. The existing volume was
+not removed or recreated.
 
-The public repository is `https://github.com/NIYOMWUNGERI123/CAT`; source,
-Docker/Kubernetes files, documentation, tests and evidence are published.
-GitHub Actions workflow `AgroStock CI` completed successfully for commit
-`072e26b`. Each subsequent push to `main` triggers a fresh run; consult the
-Actions tab for the current result.
+The latest published workflow is the successful `AgroStock CI` run for commit
+`0099756`: [run 47454405385](https://github.com/NIYOMWUNGERI123/CAT/actions/runs/47454405385).
+The role-based management changes described above are local and require a new
+push before GitHub Actions can validate that revision.
 
-The public trainer account is restricted to `APP_ENV=development`. Server-side
-write protection returns HTTP 403 for attempted mutations, and production
-Kubernetes configuration disables the demo account. Compose publishes the web
+## Kubernetes status
+
+The prior implementation's Minikube deployment and original HTTP suite were
+verified before these management changes. This revision has not been deployed
+or tested in Kubernetes. Apply the updated app, run
+`php /var/www/html/app/migrate.php` against its existing PVC, then verify the
+Admin/Trainer workflows before using the updated Kubernetes lab.
+
+The public Trainer account is restricted to `APP_ENV=development`; backend
+guards return HTTP 403 for Trainer mutation requests. Compose publishes the web
 service only on host loopback and keeps MariaDB private. Default database
 passwords are development-only, not production credentials.

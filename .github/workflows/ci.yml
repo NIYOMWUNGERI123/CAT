@@ -43,6 +43,12 @@ jobs:
       - name: Start stack
         run: docker compose --env-file .env.example up --build --detach --wait
 
+      - name: Apply database migrations
+        run: docker compose --env-file .env.example exec -T app php /var/www/html/app/migrate.php
+
+      - name: Bootstrap CI administrator
+        run: docker compose --env-file .env.example exec -T app php /var/www/html/app/create_user.php admin --from-env
+
       - name: Run HTTP integration tests
         run: bash tests/smoke.sh
 

@@ -1,0 +1,59 @@
+ozil@Ndabarasa:$ id
+uid=1000(ozil) gid=1000(ozil) groups=1000(ozil),4(adm),24(cdrom),27(sudo),30(dip),46(plugdev),100(users),1001(docker)
+ozil@Ndabarasa:$ hostname
+Ndabarasa
+ozil@Ndabarasa:$ pwd
+/home/ozil/CAT_26RP02377
+ozil@Ndabarasa:$ ip -brief address
+lo               UNKNOWN        127.0.0.1/8 10.255.255.254/32 ::1/128
+eth0             UP             172.21.21.158/20 fe80::215:5dff:fe27:3a54/64
+ozil@Ndabarasa:$ docker compose ps
+NAME                  IMAGE           COMMAND                  SERVICE   CREATED          STATUS                    PORTS
+cat_26rp02377-app-1   agrostock:dev   "docker-php-entrypoi…"   app       27 minutes ago   Up 27 minutes (healthy)   127.0.0.1:8080->8080/tcp
+cat_26rp02377-db-1    mariadb:11.4    "docker-entrypoint.s…"   db        2 hours ago      Up 2 hours (healthy)      3306/tcp
+ozil@Ndabarasa:$ curl --fail --silent --show-error http://127.0.0.1:8080/health.php
+{"status":"ok","database":"connected"}
+ozil@Ndabarasa:$ git remote -v
+origin	https://github.com/NIYOMWUNGERI123/CAT.git (fetch)
+origin	https://github.com/NIYOMWUNGERI123/CAT.git (push)
+ozil@Ndabarasa:$ git status --short --branch
+## main...origin/main
+ M .github/workflows/ci.yml
+ M README.md
+ M app/InventoryRepository.php
+ M app/bootstrap.php
+ M database/schema.sql
+ M docs/architecture.md
+ M docs/ci.md
+ M public/index.php
+ M public/login.php
+ M public/reports.php
+ M public/styles.css
+ M scripts/dev_setup.sh
+ M tests/demo-smoke.sh
+ M tests/smoke.sh
+?? app/create_user.php
+?? app/layout.php
+?? app/migrate.php
+?? evidence/final-kubernetes-evidence.txt
+?? evidence/final-terminal-evidence.txt
+?? public/categories.php
+?? public/inventory.php
+?? public/movements.php
+?? public/suppliers.php
+ozil@Ndabarasa:$ git --no-pager log --oneline --decorate --graph --all -15
+* b724460 Agent host session 7b831802-692f-46e1-a1b8-28d03deccd9d - turn 5
+* ae06f77 Agent host session 7b831802-692f-46e1-a1b8-28d03deccd9d - turn 5 start
+* 790b01b Agent host session 7b831802-692f-46e1-a1b8-28d03deccd9d - turn 4
+* f077ce2 Agent host session 7b831802-692f-46e1-a1b8-28d03deccd9d - turn 4 start
+* b9d7bd0 Agent host session 7b831802-692f-46e1-a1b8-28d03deccd9d - turn 3
+* 3013696 Agent host session 7b831802-692f-46e1-a1b8-28d03deccd9d - turn 3 start
+* a7ee582 Agent host session 7b831802-692f-46e1-a1b8-28d03deccd9d - turn 2
+* 8771181 Agent host session 7b831802-692f-46e1-a1b8-28d03deccd9d - turn 2 start
+* 3a14ec2 Agent host session 7b831802-692f-46e1-a1b8-28d03deccd9d - turn 1
+* 612a11b Agent host session 7b831802-692f-46e1-a1b8-28d03deccd9d - turn 1 start
+* b414fec Agent host session 7b831802-692f-46e1-a1b8-28d03deccd9d - baseline checkpoint
+* 0099756 (HEAD -> main, origin/main, origin/HEAD) Add public read-only trainer demo setup
+* 072e26b Restore executable smoke test and final evidence
+* 74b72eb Complete AgroStock application and DevOps evidence
+* 924a6e5 Warn about stale remote demo credentials

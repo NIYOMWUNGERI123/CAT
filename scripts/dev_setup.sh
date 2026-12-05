@@ -13,8 +13,6 @@ fi
 
 umask 077
 admin_password="$(openssl rand -hex 24)"
-database_password="$(openssl rand -hex 24)"
-root_password="$(openssl rand -hex 24)"
 port="${APP_PORT:-8080}"
 
 {
@@ -27,12 +25,15 @@ port="${APP_PORT:-8080}"
   printf 'APP_PORT=8080\n'
   printf 'DB_NAME=fieldstock\n'
   printf 'DB_USER=fieldstock\n'
-  printf 'DB_PASSWORD=%s\n' "$database_password"
-  printf 'DB_ROOT_PASSWORD=%s\n' "$root_password"
+  printf 'DB_PASSWORD=\n'
+  printf 'DB_ROOT_PASSWORD=\n'
 } > .env
 chmod 600 .env
 
 docker compose up --build --detach --wait
+docker compose exec -T app php /var/www/html/app/migrate.php
+docker compose exec -T app php /var/www/html/app/create_user.php admin --from-env
 printf 'AgroStock is ready at http://127.0.0.1:%s/login.php\n' "$port"
 printf 'Local administrator username: admin\n'
 printf 'A random administrator password is stored in the ignored .env file.\n'
+printf 'To display it locally, run: sed -n '\''s/^APP_ADMIN_PASSWORD=//p'\'' .env\n'

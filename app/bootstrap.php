@@ -53,6 +53,31 @@ function requireLogin(): void
     }
 }
 
+function currentRole(): ?string
+{
+    if (empty($_SESSION['authenticated'])) {
+        return null;
+    }
+
+    $role = $_SESSION['role'] ?? null;
+    if ($role === 'admin' || $role === 'trainer') {
+        return $role;
+    }
+
+    return !empty($_SESSION['read_only_demo']) ? 'trainer' : 'admin';
+}
+
+function currentUsername(): string
+{
+    $username = $_SESSION['username'] ?? null;
+    return is_string($username) && $username !== '' ? $username : 'Administrator';
+}
+
+function isAdmin(): bool
+{
+    return currentRole() === 'admin';
+}
+
 function demoAccountEnabled(): bool
 {
     return envValue('APP_ENV', 'production') === 'development'
@@ -62,15 +87,25 @@ function demoAccountEnabled(): bool
 
 function isReadOnlyDemo(): bool
 {
-    return ($_SESSION['read_only_demo'] ?? false) === true;
+    return currentRole() === 'trainer';
 }
 
 function requireWriteAccess(): void
 {
-    if (isReadOnlyDemo()) {
+    if (!isAdmin()) {
         http_response_code(403);
         header('Content-Type: text/plain; charset=utf-8');
-        exit('The trainer demo account is read-only.');
+        exit('Administrator access is required for this action.');
+    }
+}
+
+function requireAdminAccess(): void
+{
+    requireLogin();
+    if (!isAdmin()) {
+        http_response_code(403);
+        header('Content-Type: text/plain; charset=utf-8');
+        exit('Administrator access is required for this page.');
     }
 }
 

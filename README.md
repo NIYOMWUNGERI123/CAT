@@ -8,14 +8,23 @@ identifiers retain the `fieldstock` name for continuity.
 
 ## Features
 
-- Authenticated dashboard with category/product counts and low-stock alerts.
-- Product creation, metadata editing, search and safe archiving of zero-stock
-  products.
+- Database-backed Admin and Trainer roles. Passwords are stored as hashes;
+  trainers can review but cannot change records.
+- Live dashboard metrics, expiry reminders, categories and low-stock alerts.
+- Product catalog with SKU, category, description, quantity, unit, prices,
+  supplier, expiry date and minimum stock level; search and category filters.
+- Category and supplier management with safe reference handling.
+- Product creation, editing and deletion. Products with stock or movement
+  history cannot be hard-deleted; zero-stock records with history can be
+  archived without losing their audit trail.
 - Transaction-safe stock-in/stock-out entries with before/after balances,
-  reason, actor and timestamp. Stock cannot be overdrawn.
+  reason, responsible user and timestamp. Stock cannot be overdrawn.
 - Date-filtered movement report and spreadsheet-safe CSV export.
 - CSRF-protected state changes, parameterized SQL, escaped HTML and private
   database networking.
+
+The authenticated navigation includes Dashboard, Inventory, Stock movements,
+Categories, Suppliers and Reports.
 
 ## Run locally with Docker Compose
 
@@ -29,16 +38,13 @@ cd CAT
 docker compose up --build --detach --wait
 ```
 
-Open `http://127.0.0.1:8080/login.php` and use the read-only trainer account:
-
-- Username: `trainer`
-- Password: `AgroStockDemo2026`
-
-The demo credentials are deliberately public and only enabled when
-`APP_ENV=development`. The demo user can view the seeded inventory, low-stock
-alerts, stock history and reports. The UI hides write controls, and the server
-rejects write requests with HTTP 403. The app port is bound to loopback only;
-do not expose this development setup to the internet. Check readiness with
+Open `http://127.0.0.1:8080/login.php` and select **Enter trainer demo**.
+The trainer entry needs no username or password. It is deliberately enabled
+only when `APP_ENV=development`. Trainers can view inventory, alerts, suppliers,
+stock history and reports; the UI hides write controls and the server rejects
+mutations. For Admin access, create a database-backed account as described
+below. The app port is bound to loopback only; do not expose this development
+setup to the internet. Check readiness with
 `curl -i http://127.0.0.1:8080/health.php`. Stop services with
 `docker compose down`; this keeps the database volume.
 
@@ -50,9 +56,26 @@ credentials and a private ignored `.env` file:
 ```
 
 The script refuses to overwrite an existing `.env`, creates it with mode 0600,
-generates unique admin/database passwords, and starts the Compose stack. The
-admin password remains in your local `.env`; it is never printed or committed.
-Use the trainer account when a read-only review is sufficient.
+generates a unique Admin password, starts the Compose stack, applies the
+forward-only schema migration and creates the Admin account with a password
+hash. The password remains in your local `.env`; it is never printed or
+committed. To display it locally when needed, run
+`sed -n 's/^APP_ADMIN_PASSWORD=//p' .env`.
+
+To create an Admin or Trainer manually on an already running stack:
+
+```sh
+docker compose exec app php /var/www/html/app/migrate.php
+docker compose exec app php /var/www/html/app/create_user.php admin
+# or create a read-only named trainer:
+docker compose exec app php /var/www/html/app/create_user.php trainer
+```
+
+The CLI prompts for the username and password without echoing the password.
+It is available only in the container's CLI; there is no public registration
+endpoint. Access to Docker/CLI is the trust boundary for initial account
+creation. The legacy environment-configured Admin login remains supported
+until a database user with that same username exists.
 
 For TLS-terminated deployments, set `APP_FORCE_SECURE_COOKIES=1` and place an
 approved TLS proxy in front. Kubernetes sets `APP_ENV=production`, where the
@@ -61,27 +84,17 @@ the repository; never reuse development values.
 
 ## Database initialization and upgrades
 
-On a new volume, MariaDB runs `database/schema.sql` automatically. The schema
-adds `is_active` with an idempotent additive migration and creates
-`inventory_transactions`; it does not reset existing inventory counts.
+On a new volume, MariaDB runs `database/schema.sql` automatically. On an
+existing volume, run `docker compose exec app php /var/www/html/app/migrate.php`
+after updating the app image. Migration `001-inventory-management` adds users,
+categories, suppliers and product fields, backfills stable SKUs, and expands
+category types without resetting quantities or transaction history. The
+migration is safe to rerun. Never remove the named database volume to apply a
+schema update.
 
-MariaDB only runs initialization files when its data directory is empty. Back
-up existing data before applying a schema update manually:
-
-```sh
-docker compose exec -T db sh -c \
-  '
-    set -eu
-    client_defaults="$(mktemp)"
-    trap "rm -f \"$client_defaults\"" EXIT
-    chmod 600 "$client_defaults"
-    printf "[client]\nuser=%s\npassword=%s\n" "$MARIADB_USER" "$MARIADB_PASSWORD" > "$client_defaults"
-    mariadb --defaults-extra-file="$client_defaults" "$MARIADB_DATABASE"
-  ' < database/schema.sql
-```
-
-Existing product quantities are preserved. Historical movements begin when
-this ledger is installed; previous quantity changes cannot be reconstructed.
+Hard deletion is limited to zero-stock products that have no movement history.
+Use archive for any product with audit records; stock movements keep their
+product snapshots and remain reportable.
 
 ## Kubernetes lab
 
@@ -105,6 +118,7 @@ kubectl apply -f k8s/database.yaml
 kubectl rollout status deployment/fieldstock-db -n fieldstock --timeout=180s
 kubectl apply -f k8s/app.yaml
 kubectl rollout status deployment/fieldstock -n fieldstock --timeout=180s
+kubectl exec deployment/fieldstock -n fieldstock -- php /var/www/html/app/migrate.php
 kubectl scale deployment/fieldstock --replicas=3 -n fieldstock
 kubectl get deployments,pods,services,pvc -n fieldstock -o wide
 kubectl port-forward service/fieldstock-web 8080:80 -n fieldstock
@@ -112,9 +126,10 @@ kubectl port-forward service/fieldstock-web 8080:80 -n fieldstock
 
 The lab uses two web replicas, an internal database Service and a persistent
 single-replica MariaDB claim. The database ConfigMap SQL initializes only a new
-volume; back up and apply `database/schema.sql` explicitly when upgrading an
-existing claim. Production use needs tested backups, recovery drills, ingress
-TLS, managed identity/secrets and a high-availability database.
+volume; after rolling out the updated image, run the migration command above
+against an existing claim. Back up the PVC before production schema changes.
+Production use needs tested backups, recovery drills, ingress TLS, managed
+identity/secrets and a high-availability database.
 
 ## Tests and CI
 
@@ -124,8 +139,8 @@ After starting the stack above, the read-only demo can be tested independently:
 bash tests/demo-smoke.sh
 ```
 
-For the full write-enabled integration suite, first create a private local
-administrator environment and start Compose:
+For the full write-enabled integration suite, create the local Admin account
+and start Compose:
 
 ```sh
 ./scripts/dev_setup.sh
@@ -136,27 +151,24 @@ bash tests/smoke.sh
 bash tests/demo-smoke.sh
 ```
 
-`tests/smoke.sh` covers product creation/edit, duplicate validation,
-stock-in/out, overdraw and invalid-quantity rejection, reporting, CSV, archive
-history and CSRF rejection. `tests/demo-smoke.sh` verifies the public demo
-login, read-only presentation, server-side write denial and report access.
-GitHub Actions runs PHP lint, Compose validation/build, shell checks and both
+`tests/smoke.sh` exercises Admin login, product create/edit/delete, category
+and supplier CRUD, stock-in/out, quantity safeguards, alerts, movement reports
+and CSV. `tests/demo-smoke.sh` verifies that the Trainer can view records but
+gets HTTP 403 on all write endpoints. These scripts create test records; use a
+disposable Compose project/volume for testing rather than production data.
+GitHub Actions runs PHP lint, Compose validation/build, migrations and both
 HTTP suites on pushes to `main` and pull requests.
 
-The write-enabled suite previously passed against Compose and Minikube. The
-new no-`.env` setup and all 3 read-only demo checks passed in a clean Compose
-project; the full generated-admin setup passed both suites. I also verified
-that the public demo account is rejected in production mode. See
-[docs/ci.md](docs/ci.md) and the [evidence directory](evidence/) for captured
-results. The latest published GitHub Actions run is linked from the
+See [docs/ci.md](docs/ci.md) and the [evidence directory](evidence/) for
+captured results. The latest hosted Actions result is linked from the
 repository's Actions tab.
 
 ## Repository layout
 
 | Path | Purpose |
 |---|---|
-| `app/` and `public/` | PHP application, dashboard, auth, reports and health endpoints |
-| `database/schema.sql` | MariaDB schema, additive migration and starting inventory |
+| `app/` and `public/` | PHP application, role auth, migration CLI, management pages and reports |
+| `database/schema.sql` | Fresh-install MariaDB schema and starting inventory |
 | `Dockerfile`, `compose.yaml` | Image and hardened local app/database stack |
 | `k8s/` | Namespace, configuration, Secret template, Deployments, Services and PVC |
 | `.github/workflows/ci.yml` | PHP, Docker Compose and HTTP integration validation |
@@ -185,5 +197,6 @@ and least-privilege infrastructure.
 The Linux provisioning script requires an operator-prepared
 `/etc/fieldstock/production.env`; it does not create credentials. Membership
 of the Docker group is effectively root access and is not granted by the
-script. The single environment-based administrator is for a controlled course
-demo, not multi-user production identity.
+script. Database-backed local accounts are intended for a controlled
+course/demo deployment, not as a replacement for production SSO or central
+identity management.

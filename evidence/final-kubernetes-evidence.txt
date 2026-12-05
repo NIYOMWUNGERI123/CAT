@@ -1,0 +1,23 @@
+ozil@Ndabarasa:$ kubectl get deployments,pods,services,pvc -n fieldstock -o wide
+NAME                            READY   UP-TO-DATE   AVAILABLE   AGE     CONTAINERS   IMAGES          SELECTOR
+deployment.apps/fieldstock      3/3     3            3           4h43m   web          agrostock:dev   app=fieldstock
+deployment.apps/fieldstock-db   1/1     1            1           4h47m   mariadb      mariadb:11.4    app=fieldstock-db
+
+NAME                                 READY   STATUS    RESTARTS      AGE     IP           NODE        NOMINATED NODE   READINESS GATES
+pod/fieldstock-69b94f4c4c-6qxwp      1/1     Running   1 (33m ago)   4h42m   10.244.0.7   agrostock   <none>           <none>
+pod/fieldstock-69b94f4c4c-6s8r9      1/1     Running   1 (33m ago)   4h43m   10.244.0.5   agrostock   <none>           <none>
+pod/fieldstock-69b94f4c4c-942w9      1/1     Running   1 (33m ago)   4h43m   10.244.0.6   agrostock   <none>           <none>
+pod/fieldstock-db-57bb8fcb67-865ns   1/1     Running   0             4h47m   10.244.0.4   agrostock   <none>           <none>
+
+NAME                     TYPE        CLUSTER-IP     EXTERNAL-IP   PORT(S)    AGE     SELECTOR
+service/fieldstock-db    ClusterIP   10.99.137.47   <none>        3306/TCP   4h47m   app=fieldstock-db
+service/fieldstock-web   ClusterIP   10.102.187.2   <none>        80/TCP     4h43m   app=fieldstock
+
+NAME                                       STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE     VOLUMEMODE
+persistentvolumeclaim/fieldstock-db-data   Bound    pvc-bcd2c159-ee33-429e-869a-2dd2404b345a   2Gi        RWO            standard       <unset>                 4h47m   Filesystem
+ozil@Ndabarasa:$ kubectl scale deployment/fieldstock --replicas=3 -n fieldstock
+deployment.apps/fieldstock scaled
+ozil@Ndabarasa:$ kubectl get deployments -n fieldstock
+NAME            READY   UP-TO-DATE   AVAILABLE   AGE
+fieldstock      3/3     3            3           4h43m
+fieldstock-db   1/1     1            1           4h47m

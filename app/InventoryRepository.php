@@ -7,138 +7,303 @@ final class InventoryRepository
     {
     }
 
-    public function all(string $search = ''): array
+    public function all(string $search = '', string $category = ''): array
     {
-        $sql = 'SELECT id, name, category, quantity, unit, reorder_level, updated_at
-                FROM inventory_items WHERE is_active = 1';
+        $sql = 'SELECT i.id, i.sku, i.name, i.category, i.description, i.quantity, i.unit,
+                       i.purchase_price, i.selling_price, i.supplier_id, s.name AS supplier_name,
+                       i.expiry_date, i.reorder_level, i.updated_at,
+                       (SELECT COUNT(*) FROM inventory_transactions t WHERE t.item_id = i.id) AS movement_count
+                FROM inventory_items i
+                LEFT JOIN suppliers s ON s.id = i.supplier_id
+                WHERE i.is_active = 1';
         $parameters = [];
         if ($search !== '') {
-            $sql .= ' AND (name LIKE :name OR category LIKE :category)';
+            $sql .= ' AND (i.name LIKE :name OR i.sku LIKE :sku OR i.description LIKE :description)';
             $pattern = '%' . $search . '%';
-            $parameters = ['name' => $pattern, 'category' => $pattern];
+            $parameters += ['name' => $pattern, 'sku' => $pattern, 'description' => $pattern];
         }
-        $sql .= ' ORDER BY category, name';
+        if ($category !== '') {
+            $sql .= ' AND i.category = :category';
+            $parameters['category'] = $category;
+        }
+        $sql .= ' ORDER BY i.category, i.name';
         $statement = $this->pdo->prepare($sql);
         $statement->execute($parameters);
         return $statement->fetchAll();
+    }
+
+    public function item(int $id): array|false
+    {
+        $statement = $this->pdo->prepare(
+            'SELECT * FROM inventory_items WHERE id = :id AND is_active = 1'
+        );
+        $statement->execute(['id' => $id]);
+        return $statement->fetch();
     }
 
     public function dashboardSummary(): array
     {
         $summary = $this->pdo->query(
             'SELECT COUNT(*) AS item_count,
-                    COALESCE(SUM(quantity <= reorder_level), 0) AS low_stock_count
+                    COALESCE(SUM(quantity <= reorder_level), 0) AS low_stock_count,
+                    COALESCE(SUM(quantity * purchase_price), 0) AS stock_value
              FROM inventory_items WHERE is_active = 1'
         )->fetch();
-
-        $categories = $this->pdo->query(
-            'SELECT category, COUNT(*) AS item_count
-             FROM inventory_items WHERE is_active = 1
-             GROUP BY category ORDER BY category'
-        )->fetchAll();
-
-        return [
-            'item_count' => (int) $summary['item_count'],
-            'low_stock_count' => (int) $summary['low_stock_count'],
-            'categories' => $categories,
-        ];
+        $summary['category_count'] = (int) $this->pdo->query(
+            'SELECT COUNT(*) FROM categories'
+        )->fetchColumn();
+        $summary['transaction_count'] = (int) $this->pdo->query(
+            'SELECT COUNT(*) FROM inventory_transactions'
+        )->fetchColumn();
+        return $summary;
     }
 
     public function lowStock(): array
     {
         return $this->pdo->query(
-            'SELECT id, name, category, quantity, unit, reorder_level
+            'SELECT id, sku, name, category, quantity, unit, reorder_level
              FROM inventory_items
              WHERE is_active = 1 AND quantity <= reorder_level
              ORDER BY quantity, category, name'
         )->fetchAll();
     }
 
-    public function add(
-        string $name,
-        string $category,
-        int $quantity,
-        string $unit,
-        int $reorderLevel,
-        string $createdBy
-    ): bool
+    public function expiringSoon(int $days = 60): array
     {
         $statement = $this->pdo->prepare(
-            'INSERT INTO inventory_items (name, category, quantity, unit, reorder_level)
-             VALUES (:name, :category, :quantity, :unit, :reorder_level)'
+            'SELECT id, sku, name, expiry_date, quantity, unit
+             FROM inventory_items
+             WHERE is_active = 1 AND expiry_date IS NOT NULL
+               AND expiry_date <= DATE_ADD(CURRENT_DATE, INTERVAL :days DAY)
+             ORDER BY expiry_date, name'
         );
-        $this->pdo->beginTransaction();
+        $statement->bindValue('days', $days, PDO::PARAM_INT);
+        $statement->execute();
+        return $statement->fetchAll();
+    }
+
+    public function categories(): array
+    {
+        return $this->pdo->query(
+            'SELECT c.id, c.name, c.created_at, COUNT(i.id) AS product_count
+             FROM categories c LEFT JOIN inventory_items i ON i.category = c.name
+             GROUP BY c.id, c.name, c.created_at ORDER BY c.name'
+        )->fetchAll();
+    }
+
+    public function addCategory(string $name): bool
+    {
         try {
-            $statement->execute([
-                'name' => $name,
-                'category' => $category,
-                'quantity' => $quantity,
-                'unit' => $unit,
-                'reorder_level' => $reorderLevel,
-            ]);
-            $itemId = (int) $this->pdo->lastInsertId();
-            if ($quantity > 0) {
-                $openingBalance = $this->pdo->prepare(
-                    "INSERT INTO inventory_transactions
-                        (item_id, item_name, item_category, item_unit, transaction_type,
-                         quantity, before_quantity, after_quantity, reason, created_by)
-                     VALUES (:item_id, :item_name, :item_category, :item_unit, 'stock_in',
-                             :quantity, 0, :after_quantity, 'Opening balance', :created_by)"
-                );
-                $openingBalance->execute([
-                    'item_id' => $itemId,
-                    'item_name' => $name,
-                    'item_category' => $category,
-                    'item_unit' => $unit,
-                    'quantity' => $quantity,
-                    'after_quantity' => $quantity,
-                    'created_by' => $createdBy,
-                ]);
-            }
-            $this->pdo->commit();
+            $statement = $this->pdo->prepare('INSERT INTO categories (name) VALUES (:name)');
+            $statement->execute(['name' => $name]);
             return true;
-        } catch (Throwable $error) {
-            if ($this->pdo->inTransaction()) {
-                $this->pdo->rollBack();
-            }
-            if ($error instanceof PDOException && $error->getCode() === '23000') {
+        } catch (PDOException $error) {
+            if ($error->getCode() === '23000') {
                 return false;
             }
             throw $error;
         }
     }
 
-    public function updateDetails(
-        int $id,
-        string $name,
-        string $category,
-        string $unit,
-        int $reorderLevel
-    ): bool {
-        $statement = $this->pdo->prepare(
-            'UPDATE inventory_items
-             SET name = :name, category = :category, unit = :unit, reorder_level = :reorder_level
-             WHERE id = :id AND is_active = 1'
-        );
+    public function updateCategory(int $id, string $name): bool
+    {
         try {
-            $statement->execute([
-                'id' => $id,
-                'name' => $name,
-                'category' => $category,
-                'unit' => $unit,
-                'reorder_level' => $reorderLevel,
-            ]);
+            $statement = $this->pdo->prepare('UPDATE categories SET name = :name WHERE id = :id');
+            $statement->execute(['id' => $id, 'name' => $name]);
+            return $statement->rowCount() === 1 || $this->categoryExists($id);
         } catch (PDOException $error) {
-            if ($error->getCode() !== '23000') {
-                throw $error;
+            if ($error->getCode() === '23000') {
+                return false;
             }
+            throw $error;
+        }
+    }
+
+    public function deleteCategory(int $id): bool
+    {
+        $usage = $this->pdo->prepare(
+            'SELECT COUNT(*) FROM inventory_items i
+             JOIN categories c ON c.name = i.category WHERE c.id = :id'
+        );
+        $usage->execute(['id' => $id]);
+        if ((int) $usage->fetchColumn() > 0) {
             return false;
         }
+        $statement = $this->pdo->prepare('DELETE FROM categories WHERE id = :id');
+        $statement->execute(['id' => $id]);
+        return $statement->rowCount() === 1;
+    }
 
-        if ($statement->rowCount() === 1) {
+    public function suppliers(): array
+    {
+        return $this->pdo->query(
+            'SELECT s.id, s.name, s.contact_name, s.email, s.phone, s.address,
+                    COUNT(i.id) AS product_count
+             FROM suppliers s LEFT JOIN inventory_items i ON i.supplier_id = s.id
+             GROUP BY s.id, s.name, s.contact_name, s.email, s.phone, s.address
+             ORDER BY s.name'
+        )->fetchAll();
+    }
+
+    public function addSupplier(array $supplier): bool
+    {
+        try {
+            $statement = $this->pdo->prepare(
+                'INSERT INTO suppliers (name, contact_name, email, phone, address)
+                 VALUES (:name, :contact_name, :email, :phone, :address)'
+            );
+            $statement->execute($supplier);
             return true;
+        } catch (PDOException $error) {
+            if ($error->getCode() === '23000') {
+                return false;
+            }
+            throw $error;
         }
-        return $this->isActive($id);
+    }
+
+    public function updateSupplier(int $id, array $supplier): bool
+    {
+        try {
+            $supplier['id'] = $id;
+            $statement = $this->pdo->prepare(
+                'UPDATE suppliers
+                 SET name = :name, contact_name = :contact_name, email = :email,
+                     phone = :phone, address = :address
+                 WHERE id = :id'
+            );
+            $statement->execute($supplier);
+            if ($statement->rowCount() === 1) {
+                return true;
+            }
+            $check = $this->pdo->prepare('SELECT 1 FROM suppliers WHERE id = :id');
+            $check->execute(['id' => $id]);
+            return $check->fetchColumn() !== false;
+        } catch (PDOException $error) {
+            if ($error->getCode() === '23000') {
+                return false;
+            }
+            throw $error;
+        }
+    }
+
+    public function deleteSupplier(int $id): bool
+    {
+        $statement = $this->pdo->prepare('DELETE FROM suppliers WHERE id = :id');
+        $statement->execute(['id' => $id]);
+        return $statement->rowCount() === 1;
+    }
+
+    public function addItem(array $item, int $quantity, string $createdBy): bool
+    {
+        $this->pdo->beginTransaction();
+        try {
+            $statement = $this->pdo->prepare(
+                'INSERT INTO inventory_items
+                    (sku, name, category, description, quantity, unit, purchase_price,
+                     selling_price, supplier_id, expiry_date, reorder_level)
+                 VALUES
+                    (:sku, :name, :category, :description, :quantity, :unit, :purchase_price,
+                     :selling_price, :supplier_id, :expiry_date, :reorder_level)'
+            );
+            $statement->execute($item + ['quantity' => $quantity]);
+            $itemId = (int) $this->pdo->lastInsertId();
+            if ($quantity > 0) {
+                $this->insertMovement(
+                    $itemId,
+                    $item['name'],
+                    $item['category'],
+                    $item['unit'],
+                    'stock_in',
+                    $quantity,
+                    0,
+                    $quantity,
+                    'Opening balance',
+                    $createdBy
+                );
+            }
+            $this->pdo->commit();
+            return true;
+        } catch (PDOException $error) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            if ($error->getCode() === '23000') {
+                return false;
+            }
+            throw $error;
+        } catch (Throwable $error) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $error;
+        }
+    }
+
+    public function updateItem(int $id, array $item): bool
+    {
+        try {
+            $item['id'] = $id;
+            $statement = $this->pdo->prepare(
+                'UPDATE inventory_items
+                 SET sku = :sku, name = :name, category = :category, description = :description,
+                     unit = :unit, purchase_price = :purchase_price, selling_price = :selling_price,
+                     supplier_id = :supplier_id, expiry_date = :expiry_date,
+                     reorder_level = :reorder_level
+                 WHERE id = :id AND is_active = 1'
+            );
+            $statement->execute($item);
+            return $statement->rowCount() === 1 || $this->item($id) !== false;
+        } catch (PDOException $error) {
+            if ($error->getCode() === '23000') {
+                return false;
+            }
+            throw $error;
+        }
+    }
+
+    public function deleteItem(int $id): bool
+    {
+        $this->pdo->beginTransaction();
+        try {
+            $item = $this->pdo->prepare(
+                'SELECT quantity FROM inventory_items WHERE id = :id AND is_active = 1 FOR UPDATE'
+            );
+            $item->execute(['id' => $id]);
+            $quantity = $item->fetchColumn();
+            if ($quantity === false || (int) $quantity !== 0) {
+                $this->pdo->rollBack();
+                return false;
+            }
+            $history = $this->pdo->prepare(
+                'SELECT COUNT(*) FROM inventory_transactions WHERE item_id = :id'
+            );
+            $history->execute(['id' => $id]);
+            if ((int) $history->fetchColumn() > 0) {
+                $this->pdo->rollBack();
+                return false;
+            }
+            $delete = $this->pdo->prepare('DELETE FROM inventory_items WHERE id = :id');
+            $delete->execute(['id' => $id]);
+            $this->pdo->commit();
+            return $delete->rowCount() === 1;
+        } catch (Throwable $error) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $error;
+        }
+    }
+
+    public function archive(int $id): bool
+    {
+        $statement = $this->pdo->prepare(
+            'UPDATE inventory_items
+             SET is_active = 0
+             WHERE id = :id AND is_active = 1 AND quantity = 0'
+        );
+        $statement->execute(['id' => $id]);
+        return $statement->rowCount() === 1;
     }
 
     public function applyTransaction(int $id, string $type, int $quantity, string $reason, string $createdBy): bool
@@ -173,27 +338,18 @@ final class InventoryRepository
                 'UPDATE inventory_items SET quantity = :quantity WHERE id = :id AND is_active = 1'
             );
             $update->execute(['quantity' => $after, 'id' => $id]);
-
-            $insert = $this->pdo->prepare(
-                'INSERT INTO inventory_transactions
-                    (item_id, item_name, item_category, item_unit, transaction_type,
-                     quantity, before_quantity, after_quantity, reason, created_by)
-                 VALUES
-                    (:item_id, :item_name, :item_category, :item_unit, :transaction_type,
-                     :quantity, :before_quantity, :after_quantity, :reason, :created_by)'
+            $this->insertMovement(
+                $id,
+                $item['name'],
+                $item['category'],
+                $item['unit'],
+                $type,
+                $quantity,
+                $before,
+                $after,
+                $reason,
+                $createdBy
             );
-            $insert->execute([
-                'item_id' => $id,
-                'item_name' => $item['name'],
-                'item_category' => $item['category'],
-                'item_unit' => $item['unit'],
-                'transaction_type' => $type,
-                'quantity' => $quantity,
-                'before_quantity' => $before,
-                'after_quantity' => $after,
-                'reason' => $reason,
-                'created_by' => $createdBy,
-            ]);
             $this->pdo->commit();
             return true;
         } catch (Throwable $error) {
@@ -202,17 +358,6 @@ final class InventoryRepository
             }
             throw $error;
         }
-    }
-
-    public function archive(int $id): bool
-    {
-        $statement = $this->pdo->prepare(
-            'UPDATE inventory_items
-             SET is_active = 0
-             WHERE id = :id AND is_active = 1 AND quantity = 0'
-        );
-        $statement->execute(['id' => $id]);
-        return $statement->rowCount() === 1;
     }
 
     public function transactions(?string $from = null, ?string $to = null, int $limit = 100): array
@@ -242,17 +387,48 @@ final class InventoryRepository
              . $where
         );
         $statement->execute($parameters);
-        $summary = $statement->fetch();
-        return array_map('intval', $summary);
+        return array_map('intval', $statement->fetch());
     }
 
-    private function isActive(int $id): bool
-    {
-        $statement = $this->pdo->prepare(
-            'SELECT 1 FROM inventory_items WHERE id = :id AND is_active = 1'
+    private function insertMovement(
+        int $itemId,
+        string $name,
+        string $category,
+        string $unit,
+        string $type,
+        int $quantity,
+        int $before,
+        int $after,
+        string $reason,
+        string $createdBy
+    ): void {
+        $insert = $this->pdo->prepare(
+            'INSERT INTO inventory_transactions
+                (item_id, item_name, item_category, item_unit, transaction_type,
+                 quantity, before_quantity, after_quantity, reason, created_by)
+             VALUES
+                (:item_id, :item_name, :item_category, :item_unit, :transaction_type,
+                 :quantity, :before_quantity, :after_quantity, :reason, :created_by)'
         );
-        $statement->execute(['id' => $id]);
-        return $statement->fetchColumn() !== false;
+        $insert->execute([
+            'item_id' => $itemId,
+            'item_name' => $name,
+            'item_category' => $category,
+            'item_unit' => $unit,
+            'transaction_type' => $type,
+            'quantity' => $quantity,
+            'before_quantity' => $before,
+            'after_quantity' => $after,
+            'reason' => $reason,
+            'created_by' => $createdBy,
+        ]);
+    }
+
+    private function categoryExists(int $id): bool
+    {
+        $check = $this->pdo->prepare('SELECT 1 FROM categories WHERE id = :id');
+        $check->execute(['id' => $id]);
+        return $check->fetchColumn() !== false;
     }
 
     private function dateFilter(?string $from, ?string $to): array

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../app/bootstrap.php';
 require_once __DIR__ . '/../app/InventoryRepository.php';
+require_once __DIR__ . '/../app/layout.php';
 requireLogin();
 
 function reportDate(string $key, string $fallback): ?string
@@ -86,16 +87,7 @@ $downloadUrl = '/reports.php?' . http_build_query([
     <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-<header class="topbar">
-    <a class="brand" href="/">AgroStock<span> / FARM OPERATIONS</span></a>
-    <nav class="topbar-actions" aria-label="Main navigation">
-        <a class="nav-link" href="/">Dashboard</a>
-        <form method="post" action="/logout.php">
-            <input type="hidden" name="csrf_token" value="<?= escape(csrfToken()) ?>">
-            <button class="button-quiet" type="submit">Sign out</button>
-        </form>
-    </nav>
-</header>
+<?php renderHeader('reports'); ?>
 <main class="layout">
     <section class="intro">
         <div>
