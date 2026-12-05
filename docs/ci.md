@@ -4,34 +4,38 @@ The `main` branch represents the integration baseline. Feature changes are
 developed on short-lived branches and merged back after review; pull requests
 and pushes to `main` trigger `.github/workflows/ci.yml`.
 
-The workflow lints every PHP file, validates the Compose model, builds and
-starts the two-service stack, then exercises the health endpoint, sign-in,
-stock creation and reorder alert, invalid quantity handling, and CSRF rejection.
-Failure diagnostics include Compose service logs. The test job tears down its
-own database volume after completion; production data is never part of CI.
+The workflow lints every PHP file, validates the Compose model, checks shell
+scripts, generates disposable administrator credentials, and builds/starts the
+two-service stack. It runs both the write-enabled inventory suite and the
+public read-only trainer-demo suite. Failure diagnostics include Compose
+service logs. The test job tears down its own CI database volume; this never
+affects a trainer's local database.
 
-## Validation status (4 December 2026)
+## Validation status (5 December 2026)
 
 The local PHP 8.3 container linted every PHP source successfully. The
 `agrostock:dev` image built, the Compose stack reached healthy status, the
 readiness endpoint returned `{"status":"ok","database":"connected"}`, and all
-11 HTTP smoke-test checks passed. The additive SQL migration was also applied
-twice to a simulated legacy schema; its existing quantity was preserved and
-the migration remained idempotent. Shell syntax, YAML parsing and Kubernetes
-ConfigMap/schema parity checks passed.
+11 administrator smoke checks passed against Compose and Minikube. For the
+public demo changes, all 3 read-only checks passed in a fresh Compose project,
+the generated-admin setup passed both HTTP suites, and the public demo
+credentials were rejected in production mode. The additive SQL migration was
+also applied twice to a simulated legacy schema; its existing quantity was
+preserved and the migration remained idempotent. Shell syntax, YAML parsing
+and Kubernetes ConfigMap/schema parity checks passed.
 
-Minikube v1.39.0 is installed. A local Docker-driver start reached the
-`kicbase` download, but the 507.61 MiB image transfer made negligible progress;
-no profile or Kubernetes API server was created. Therefore no Kubernetes
-Deployment, Service, PVC, scale operation or Kubernetes HTTP test is claimed.
-The Compose stack was stopped to conserve memory; its named database volume
-was retained.
+Minikube v1.37.0 is running with three ready web replicas, one ready MariaDB
+replica and a bound 2Gi persistent claim. The readiness check and all 11
+write-enabled HTTP smoke checks passed against its Service port-forward.
 
-The exercise remote is `https://github.com/NIYOMWUNGERI123/CAT`. Its initial
-web upload contains six root-level setup files only; the application and
-deployment directories are still local. I fetched and merged that remote
-commit into local `main`. A push was rejected because no valid GitHub
-credential is configured. The remote currently has no workflow runs, so there
-is no hosted Actions result to report. Complete GitHub CLI or SSH
-authentication privately, then review and approve publication before pushing.
-Never paste an access token into chat.
+The public repository is `https://github.com/NIYOMWUNGERI123/CAT`; source,
+Docker/Kubernetes files, documentation, tests and evidence are published.
+GitHub Actions workflow `AgroStock CI` completed successfully for commit
+`072e26b`. Each subsequent push to `main` triggers a fresh run; consult the
+Actions tab for the current result.
+
+The public trainer account is restricted to `APP_ENV=development`. Server-side
+write protection returns HTTP 403 for attempted mutations, and production
+Kubernetes configuration disables the demo account. Compose publishes the web
+service only on host loopback and keeps MariaDB private. Default database
+passwords are development-only, not production credentials.

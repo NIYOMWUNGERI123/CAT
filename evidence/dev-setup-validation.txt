@@ -1,0 +1,115 @@
+GitHub Actions-equivalent local Compose validation (disposable generated admin credential)
+ Image agrostock:dev Building
+#1 [internal] load local bake definitions
+#1 reading from stdin 501B done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 30B 0.1s
+#2 transferring dockerfile: 921B 0.1s done
+#2 DONE 0.2s
+
+#3 [internal] load metadata for docker.io/library/php:8.3-apache
+#3 DONE 0.0s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 158B 0.0s done
+#4 DONE 0.0s
+
+#5 [1/8] FROM docker.io/library/php:8.3-apache
+#5 DONE 0.0s
+
+#6 [internal] load build context
+#6 transferring context: 392B done
+#6 DONE 0.0s
+
+#7 [3/8] RUN sed -ri 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-available/*.conf     && sed -ri 's!/var/www/!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/apache2.conf /etc/apache2/conf-available/*.conf
+#7 CACHED
+
+#8 [4/8] RUN sed -ri 's/Listen 80$/Listen 8080/' /etc/apache2/ports.conf     && sed -ri 's/<VirtualHost \*:80>/<VirtualHost *:8080>/' /etc/apache2/sites-available/000-default.conf     && printf 'session.save_path=/tmp\n' > /usr/local/etc/php/conf.d/fieldstock.ini
+#8 CACHED
+
+#9 [2/8] RUN docker-php-ext-install pdo_mysql     && a2enmod headers
+#9 CACHED
+
+#10 [5/8] WORKDIR /var/www/html
+#10 CACHED
+
+#11 [7/8] COPY --chown=www-data:www-data public/ ./public/
+#11 CACHED
+
+#12 [6/8] COPY --chown=www-data:www-data app/ ./app/
+#12 CACHED
+
+#13 [8/8] RUN find /var/www/html -type d -exec chmod 0750 {} \;     && find /var/www/html -type f -exec chmod 0640 {} \;     && chmod 0750 /var/www/html/public
+#13 CACHED
+
+#14 exporting to image
+#14 exporting layers done
+#14 writing image sha256:4ac6522dd2aa978ed8a8b9ffc1546b452c47814a052a5943c09900b8eeadb05d
+#14 writing image sha256:4ac6522dd2aa978ed8a8b9ffc1546b452c47814a052a5943c09900b8eeadb05d 0.0s done
+#14 naming to docker.io/library/agrostock:dev 0.0s done
+#14 DONE 0.1s
+
+#15 resolving provenance for metadata file
+#15 DONE 0.1s
+ Image agrostock:dev Built
+ Network agrostock-ci-check_default Creating
+ Volume agrostock-ci-check_mysql_data Creating
+ Volume agrostock-ci-check_mysql_data Creating
+ Network agrostock-ci-check_default Creating
+ Volume agrostock-ci-check_mysql_data Created
+ Volume agrostock-ci-check_mysql_data Created
+ Network agrostock-ci-check_default Created
+ Network agrostock-ci-check_default Created
+ Container agrostock-ci-check-db-1 Creating
+ Container agrostock-ci-check-db-1 Created
+ Container agrostock-ci-check-app-1 Creating
+ Container agrostock-ci-check-app-1 Created
+ Container agrostock-ci-check-db-1 Starting
+ Container agrostock-ci-check-db-1 Started
+ Container agrostock-ci-check-db-1 Waiting
+ Container agrostock-ci-check-db-1 Healthy
+ Container agrostock-ci-check-app-1 Starting
+ Container agrostock-ci-check-app-1 Started
+ Container agrostock-ci-check-app-1 Waiting
+ Container agrostock-ci-check-db-1 Waiting
+ Container agrostock-ci-check-db-1 Healthy
+ Container agrostock-ci-check-app-1 Healthy
+
+Readiness: {"status":"ok","database":"connected"}
+
+Write-enabled smoke suite:
+PASS readiness endpoint: {"status":"ok","database":"connected"}
+PASS administrator login and dashboard
+PASS product creation, opening-balance ledger and low-stock alert
+PASS duplicate product validation
+PASS product detail editing
+PASS transactional stock-in and alert clearance
+PASS transactional stock-out and recent movement history
+PASS reject stock issue that exceeds available quantity
+PASS reject negative stock transaction input
+PASS date-filtered transaction report, invalid date rejection and CSV export
+PASS archive zero-stock product while retaining searchable audit history
+PASS reject invalid CSRF token (HTTP 400)
+
+Read-only trainer demo suite:
+PASS trainer demo login is visibly read-only and hides mutation forms
+PASS server rejects a crafted write request (HTTP 403) without adding inventory
+PASS trainer demo can review stock reports
+
+Compose state:
+NAME                       IMAGE           COMMAND                  SERVICE   CREATED          STATUS                    PORTS
+agrostock-ci-check-app-1   agrostock:dev   "docker-php-entrypoi…"   app       24 seconds ago   Up 6 seconds (healthy)    127.0.0.1:18091->8080/tcp
+agrostock-ci-check-db-1    mariadb:11.4    "docker-entrypoint.s…"   db        24 seconds ago   Up 23 seconds (healthy)   3306/tcp
+ Container agrostock-ci-check-app-1 Stopping
+ Container agrostock-ci-check-app-1 Stopped
+ Container agrostock-ci-check-app-1 Removing
+ Container agrostock-ci-check-app-1 Removed
+ Container agrostock-ci-check-db-1 Stopping
+ Container agrostock-ci-check-db-1 Stopped
+ Container agrostock-ci-check-db-1 Removing
+ Container agrostock-ci-check-db-1 Removed
+ Network agrostock-ci-check_default Removing
+ Network agrostock-ci-check_default Removed
+PASS isolated CI-equivalent project stopped; its test volume was retained.

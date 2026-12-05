@@ -29,13 +29,25 @@ jobs:
         run: docker compose --env-file .env.example config --quiet
 
       - name: Check shell scripts
-        run: bash -n scripts/provision_linux.sh tests/smoke.sh
+        run: bash -n scripts/provision_linux.sh scripts/dev_setup.sh tests/smoke.sh tests/demo-smoke.sh
+
+      - name: Create disposable CI administrator credentials
+        run: |
+          admin_password="$(openssl rand -hex 32)"
+          echo "::add-mask::$admin_password"
+          {
+            echo "APP_ADMIN_USERNAME=agrostock-ci"
+            echo "APP_ADMIN_PASSWORD=$admin_password"
+          } >> "$GITHUB_ENV"
 
       - name: Start stack
         run: docker compose --env-file .env.example up --build --detach --wait
 
       - name: Run HTTP integration tests
         run: bash tests/smoke.sh
+
+      - name: Verify read-only trainer demo
+        run: bash tests/demo-smoke.sh
 
       - name: Collect diagnostics on failure
         if: failure()

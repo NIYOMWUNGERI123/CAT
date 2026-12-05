@@ -57,7 +57,11 @@ PHP and MariaDB suit a compact inventory workload and are available as
 maintained container images. Compose gives a reproducible local stack;
 Kubernetes shows configuration, health checks, scaling and persistence;
 GitHub Actions provides repeatable lint/configuration and HTTP integration
-checks. The demo has one administrator credential supplied through
-environment/Secret configuration, not multi-user identity. The example
-database is a single replica, not an HA database, and needs external backup
-and recovery controls before production.
+checks. The public development trainer account is deliberately read-only;
+server-side authorization blocks mutations, and it is disabled when
+`APP_ENV=production`. Write access requires an administrator credential
+configured locally or through an external Secret. This is not a multi-user
+identity service. Compose's database passwords are disposable development-only
+defaults; production must use unique managed credentials. The example database
+is a single replica, not an HA database, and needs external backup and recovery
+controls before production.

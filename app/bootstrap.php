@@ -53,6 +53,27 @@ function requireLogin(): void
     }
 }
 
+function demoAccountEnabled(): bool
+{
+    return envValue('APP_ENV', 'production') === 'development'
+        && envValue('APP_DEMO_USERNAME', '') !== ''
+        && envValue('APP_DEMO_PASSWORD', '') !== '';
+}
+
+function isReadOnlyDemo(): bool
+{
+    return ($_SESSION['read_only_demo'] ?? false) === true;
+}
+
+function requireWriteAccess(): void
+{
+    if (isReadOnlyDemo()) {
+        http_response_code(403);
+        header('Content-Type: text/plain; charset=utf-8');
+        exit('The trainer demo account is read-only.');
+    }
+}
+
 function csrfToken(): string
 {
     if (!isset($_SESSION['csrf_token'])) {

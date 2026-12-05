@@ -6,14 +6,16 @@ services:
     environment:
       APP_ENV: ${APP_ENV:-development}
       APP_FORCE_SECURE_COOKIES: ${APP_FORCE_SECURE_COOKIES:-0}
-      APP_ADMIN_USERNAME: ${APP_ADMIN_USERNAME:?Set APP_ADMIN_USERNAME in .env}
-      APP_ADMIN_PASSWORD: ${APP_ADMIN_PASSWORD:?Set APP_ADMIN_PASSWORD in .env}
+      APP_ADMIN_USERNAME: ${APP_ADMIN_USERNAME:-}
+      APP_ADMIN_PASSWORD: ${APP_ADMIN_PASSWORD:-}
+      APP_DEMO_USERNAME: ${APP_DEMO_USERNAME:-trainer}
+      APP_DEMO_PASSWORD: ${APP_DEMO_PASSWORD:-AgroStockDemo2026}
       DB_HOST: db
-      DB_NAME: ${DB_NAME:?Set DB_NAME in .env}
-      DB_USER: ${DB_USER:?Set DB_USER in .env}
-      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      DB_NAME: ${DB_NAME:-fieldstock}
+      DB_USER: ${DB_USER:-fieldstock}
+      DB_PASSWORD: ${DB_PASSWORD:-agrostock_dev_only}
     ports:
-      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
     depends_on:
       db:
         condition: service_healthy
@@ -38,10 +40,10 @@ services:
     image: mariadb:11.4
     restart: unless-stopped
     environment:
-      MARIADB_DATABASE: ${DB_NAME:?Set DB_NAME in .env}
-      MARIADB_USER: ${DB_USER:?Set DB_USER in .env}
-      MARIADB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
-      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?Set DB_ROOT_PASSWORD in .env}
+      MARIADB_DATABASE: ${DB_NAME:-fieldstock}
+      MARIADB_USER: ${DB_USER:-fieldstock}
+      MARIADB_PASSWORD: ${DB_PASSWORD:-agrostock_dev_only}
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-agrostock_root_dev_only}
     volumes:
       - mysql_data:/var/lib/mysql
       - ./database/schema.sql:/docker-entrypoint-initdb.d/001-schema.sql:ro

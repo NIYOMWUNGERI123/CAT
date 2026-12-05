@@ -19,18 +19,45 @@ identifiers retain the `fieldstock` name for continuity.
 
 ## Run locally with Docker Compose
 
-1. Copy `.env.example` to `.env` and replace every `REPLACE_WITH_...` value
-   with a unique local value. Do not commit `.env`.
-2. Start the stack: `docker compose up --build --detach --wait`.
-3. Open `http://127.0.0.1:8080/login.php` and sign in with the values in `.env`.
-4. Check readiness: `curl -i http://127.0.0.1:8080/health.php`.
-5. Open `/` for the dashboard or `/reports.php` for movement history and CSV.
-6. Stop the services with `docker compose down`. Add `-v` only when intentionally
-   deleting the database volume.
+Requirements: Git, Docker Engine or Docker Desktop, and the Docker Compose v2
+plugin. No GitHub login, repository invitation, `.env` file or real credential
+is needed to review and run the public trainer demo.
 
-The web port is bound to host loopback only. For TLS-terminated deployments,
-set `APP_FORCE_SECURE_COOKIES=1` in `.env` and place an approved TLS proxy in
-front. `.env.example` contains placeholders, not production credentials.
+```sh
+git clone https://github.com/NIYOMWUNGERI123/CAT.git
+cd CAT
+docker compose up --build --detach --wait
+```
+
+Open `http://127.0.0.1:8080/login.php` and use the read-only trainer account:
+
+- Username: `trainer`
+- Password: `AgroStockDemo2026`
+
+The demo credentials are deliberately public and only enabled when
+`APP_ENV=development`. The demo user can view the seeded inventory, low-stock
+alerts, stock history and reports. The UI hides write controls, and the server
+rejects write requests with HTTP 403. The app port is bound to loopback only;
+do not expose this development setup to the internet. Check readiness with
+`curl -i http://127.0.0.1:8080/health.php`. Stop services with
+`docker compose down`; this keeps the database volume.
+
+To run a local writable administrator environment with randomly generated
+credentials and a private ignored `.env` file:
+
+```sh
+./scripts/dev_setup.sh
+```
+
+The script refuses to overwrite an existing `.env`, creates it with mode 0600,
+generates unique admin/database passwords, and starts the Compose stack. The
+admin password remains in your local `.env`; it is never printed or committed.
+Use the trainer account when a read-only review is sufficient.
+
+For TLS-terminated deployments, set `APP_FORCE_SECURE_COOKIES=1` and place an
+approved TLS proxy in front. Kubernetes sets `APP_ENV=production`, where the
+development demo account is disabled. Manage production credentials outside
+the repository; never reuse development values.
 
 ## Database initialization and upgrades
 
@@ -91,25 +118,38 @@ TLS, managed identity/secrets and a high-availability database.
 
 ## Tests and CI
 
-Run the end-to-end HTTP suite against the running Compose stack:
+After starting the stack above, the read-only demo can be tested independently:
 
 ```sh
-bash tests/smoke.sh
+bash tests/demo-smoke.sh
 ```
 
-It verifies readiness/login, product creation/edit, low-stock alerts, stock-in
-and stock-out, insufficient/negative quantity rejection, reports, CSV export,
-archival and CSRF rejection. `.github/workflows/ci.yml` runs PHP lint, Compose
-validation/build, shell syntax and the HTTP suite on pushes to `main` and pull
-requests. Review the current Actions result before submission.
+For the full write-enabled integration suite, first create a private local
+administrator environment and start Compose:
 
-Local validation completed on 4 December 2026: PHP lint passed in the PHP 8.3
-container, the `agrostock:dev` image built, Compose health checks passed, and
-all 11 HTTP smoke checks passed. The SQL upgrade preserved legacy stock and
-was repeatable. Minikube is installed, but its Docker-driver start is blocked
-by an extremely slow 507.61 MiB base-image download; no Kubernetes deployment
-or GitHub Actions run has been verified. See [docs/ci.md](docs/ci.md) for the
-publication and runtime status.
+```sh
+./scripts/dev_setup.sh
+set -a
+. ./.env
+set +a
+bash tests/smoke.sh
+bash tests/demo-smoke.sh
+```
+
+`tests/smoke.sh` covers product creation/edit, duplicate validation,
+stock-in/out, overdraw and invalid-quantity rejection, reporting, CSV, archive
+history and CSRF rejection. `tests/demo-smoke.sh` verifies the public demo
+login, read-only presentation, server-side write denial and report access.
+GitHub Actions runs PHP lint, Compose validation/build, shell checks and both
+HTTP suites on pushes to `main` and pull requests.
+
+The write-enabled suite previously passed against Compose and Minikube. The
+new no-`.env` setup and all 3 read-only demo checks passed in a clean Compose
+project; the full generated-admin setup passed both suites. I also verified
+that the public demo account is rejected in production mode. See
+[docs/ci.md](docs/ci.md) and the [evidence directory](evidence/) for captured
+results. The latest published GitHub Actions run is linked from the
+repository's Actions tab.
 
 ## Repository layout
 
@@ -121,17 +161,26 @@ publication and runtime status.
 | `k8s/` | Namespace, configuration, Secret template, Deployments, Services and PVC |
 | `.github/workflows/ci.yml` | PHP, Docker Compose and HTTP integration validation |
 | `tests/smoke.sh` | Repeatable end-to-end test suite |
+| `tests/demo-smoke.sh` | Read-only trainer-demo access and write-denial tests |
+| `scripts/dev_setup.sh` | Generates ignored local credentials and starts Compose |
 | `scripts/provision_linux.sh` | Root-run Linux user/group, permissions and systemd provisioning |
 | `evidence/` | Captured command outputs and sanitized configuration snapshots |
 
 ## GitHub status and security
 
 The target repository is
-`https://github.com/NIYOMWUNGERI123/CAT`. Its current public tree contains the
-initial six root files; the full local branch still requires an authenticated
-push. No push is performed without the owner's confirmation. The remote
-`.env.example` still has old canned demo defaults; the local template is
-sanitized. Never paste passwords or access tokens into chat.
+`https://github.com/NIYOMWUNGERI123/CAT` and is public. The source, Docker
+files, Kubernetes manifests, docs, setup script, tests and sanitized evidence
+are tracked in the repository. No invitation or GitHub credentials are needed
+to clone or review it.
+
+`.env`, local credentials and real secret files are ignored. Compose defaults
+are explicitly for a loopback-only development lab; the predictable database
+values are not production credentials and the database port is not published.
+The public trainer password is intentionally read-only, is available only in
+development mode, and is not a substitute for production authentication. For
+production, configure unique credentials through a secret manager, TLS, backups
+and least-privilege infrastructure.
 
 The Linux provisioning script requires an operator-prepared
 `/etc/fieldstock/production.env`; it does not create credentials. Membership

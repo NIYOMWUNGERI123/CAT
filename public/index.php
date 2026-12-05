@@ -27,6 +27,7 @@ $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verifyCsrf();
+    requireWriteAccess();
     $action = inventoryPostString('action');
 
     if ($action === 'add' || $action === 'edit') {
@@ -152,6 +153,9 @@ if (isset($_GET['saved'])) {
         <a class="button-link report-link" href="/reports.php">View stock report &rarr;</a>
     </section>
 
+    <?php if (isReadOnlyDemo()): ?>
+        <p class="demo-banner" role="status">Trainer demo access is read-only. You can review inventory, alerts and reports; changes are disabled.</p>
+    <?php endif; ?>
     <?php if ($error !== ''): ?><p class="alert" role="alert"><?= escape($error) ?></p><?php endif; ?>
     <?php if ($success !== ''): ?><p class="success" role="status"><?= escape($success) ?></p><?php endif; ?>
 
@@ -203,6 +207,9 @@ if (isset($_GET['saved'])) {
                             <td><?= (int) $item['reorder_level'] ?> <?= escape($item['unit']) ?></td>
                             <td><span class="badge <?= $low ? 'badge-low' : 'badge-good' ?>"><?= $low ? 'Low stock' : 'In stock' ?></span></td>
                             <td>
+                                <?php if (isReadOnlyDemo()): ?>
+                                    <span class="badge badge-good">Read only</span>
+                                <?php else: ?>
                                 <details class="manage-menu">
                                     <summary>Manage</summary>
                                     <div class="manage-content">
@@ -254,6 +261,7 @@ if (isset($_GET['saved'])) {
                                         <?php endif; ?>
                                     </div>
                                 </details>
+                                <?php endif; ?>
                             </td>
                         </tr>
                     <?php endforeach; ?>
@@ -263,6 +271,13 @@ if (isset($_GET['saved'])) {
             </div>
         </section>
 
+        <?php if (isReadOnlyDemo()): ?>
+            <aside class="panel add-panel demo-readonly-panel">
+                <p class="eyebrow">TRAINER ACCESS</p>
+                <h2>Read-only demo</h2>
+                <p class="muted">Product changes and stock transactions are unavailable in this demo account.</p>
+            </aside>
+        <?php else: ?>
         <aside class="panel add-panel">
             <p class="eyebrow">PRODUCT CATALOG</p><h2>Add a product</h2>
             <form method="post" class="stack">
@@ -281,6 +296,7 @@ if (isset($_GET['saved'])) {
                 <p class="form-hint">Opening stock is added to the transaction ledger automatically.</p>
             </form>
         </aside>
+        <?php endif; ?>
     </div>
 
     <section class="panel recent-panel">

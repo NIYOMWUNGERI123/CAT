@@ -4,6 +4,10 @@ set -euo pipefail
 base_url="${BASE_URL:-http://127.0.0.1:8080}"
 username="${APP_ADMIN_USERNAME:-admin}"
 password="${APP_ADMIN_PASSWORD:-REPLACE_WITH_LOCAL_ADMIN_PASSWORD}"
+if [[ -z "$username" || -z "$password" || "$password" == REPLACE_* ]]; then
+  echo 'Set APP_ADMIN_USERNAME and APP_ADMIN_PASSWORD to run the write-enabled smoke suite.' >&2
+  exit 2
+fi
 test_item="CI Demo Seed $(date +%s)-$$"
 edited_item="$test_item Updated"
 cookie_jar="$(mktemp)"
